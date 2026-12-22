@@ -1,6 +1,6 @@
 import { type User, type InsertUser, type Draft, type InsertDraft, type Book, type InsertBook, type Order, type InsertOrder, type Favorite, type InsertFavorite, type Upload, type InsertUpload, type StoryProfile, type InsertStoryProfile, type CustomerInsights, type InsertCustomerInsights, users, drafts, books, orders, favorites, uploads, storyProfiles, customerInsights } from "@shared/schema";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, lt, isNull, or } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -32,7 +32,11 @@ export interface IStorage {
   getFavorite(userId: string, bookId: string): Promise<Favorite | undefined>;
 
   createUpload(upload: InsertUpload): Promise<Upload>;
+  getUpload(id: string): Promise<Upload | undefined>;
   getUploadsByUser(userId: string): Promise<Upload[]>;
+  getUploadsCreatedBefore(cutoff: Date, limit: number): Promise<Upload[]>;
+  claimUpload(id: string, userId?: string): Promise<Upload | undefined>;
+  claimExpiredUpload(id: string, cutoff: Date): Promise<Upload | undefined>;
 
   getStoryProfilesByUser(userId: string): Promise<StoryProfile[]>;
   getStoryProfile(id: string): Promise<StoryProfile | undefined>;
@@ -164,8 +168,40 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async getUpload(id: string): Promise<Upload | undefined> {
+    const [upload] = await db.select().from(uploads).where(eq(uploads.id, id));
+    return upload;
+  }
+
   async getUploadsByUser(userId: string): Promise<Upload[]> {
     return db.select().from(uploads).where(eq(uploads.userId, userId));
+  }
+
+  async getUploadsCreatedBefore(cutoff: Date, limit: number): Promise<Upload[]> {
+    return db
+      .select()
+      .from(uploads)
+      .where(or(isNull(uploads.createdAt), lt(uploads.createdAt, cutoff)))
+      .limit(limit);
+  }
+
+  async claimUpload(id: string, userId?: string): Promise<Upload | undefined> {
+    const conditions = userId
+      ? and(eq(uploads.id, id), eq(uploads.userId, userId))
+      : eq(uploads.id, id);
+    const [claimed] = await db.delete(uploads).where(conditions).returning();
+    return claimed;
+  }
+
+  async claimExpiredUpload(id: string, cutoff: Date): Promise<Upload | undefined> {
+    const [claimed] = await db
+      .delete(uploads)
+      .where(and(
+        eq(uploads.id, id),
+        or(isNull(uploads.createdAt), lt(uploads.createdAt, cutoff)),
+      ))
+      .returning();
+    return claimed;
   }
 
   async getStoryProfilesByUser(userId: string): Promise<StoryProfile[]> {

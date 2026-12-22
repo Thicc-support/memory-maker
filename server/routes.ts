@@ -4,36 +4,24 @@ import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { generateStory, generateIllustration } from "./ai";
 import { registerStripeRoutes } from "./stripe";
-import multer from "multer";
-import path from "path";
 import fs from "fs";
-import { randomBytes } from "crypto";
+import {
+  cleanupExpiredUploads,
+  consumeReferenceImage,
+  handlePhotoUpload,
+  isUploadId,
+  publicUploadPath,
+  resolveUploadDiskPath,
+  sanitizeOriginalFilename,
+  unlinkUploadedFile,
+  validateUploadedImage,
+} from "./uploads";
 
 
 function routeParam(req: Request, name: string): string {
   const value = req.params[name];
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
 }
-
-const uploadDir = path.join(process.cwd(), "uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, uploadDir),
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname);
-      cb(null, `${randomBytes(16).toString("hex")}${ext}`);
-    },
-  }),
-  limits: { fileSize: 10 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    cb(null, allowed.includes(file.mimetype));
-  },
-});
 
 function requireAuth(req: any, res: any, next: any) {
   if (!req.isAuthenticated()) {
@@ -49,13 +37,10 @@ export async function registerRoutes(
   setupAuth(app);
   registerStripeRoutes(app);
 
-  app.use("/uploads", (req: Request, res: Response, next: NextFunction) => {
-    const filePath = path.join(uploadDir, path.basename(req.path));
-    if (fs.existsSync(filePath)) {
-      res.sendFile(filePath);
-    } else {
-      res.status(404).json({ message: "File not found" });
-    }
+  // User photos are never served as public static files. Any leftover /uploads
+  // URL requires a session; ownership is enforced on GET /api/uploads/:id.
+  app.use("/uploads", requireAuth, (_req: Request, res: Response) => {
+    res.status(404).json({ message: "File not found" });
   });
 
   // ========== DRAFTS ==========
@@ -170,27 +155,95 @@ export async function registerRoutes(
   });
 
   // ========== FILE UPLOAD ==========
-  app.post("/api/uploads", requireAuth, upload.array("photos", 5), async (req: Request, res: Response, next: NextFunction) => {
+  app.get("/api/uploads/:id", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const files = req.files as Express.Multer.File[];
-      if (!files || files.length === 0) {
+      const uploadId = routeParam(req, "id");
+      if (!isUploadId(uploadId)) {
+        return res.status(404).json({ message: "Photo not found" });
+      }
+
+      const uploadRecord = await storage.getUpload(uploadId);
+      if (!uploadRecord) {
+        return res.status(404).json({ message: "Photo not found" });
+      }
+      if (uploadRecord.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      const filePath = resolveUploadDiskPath(uploadRecord.path);
+      if (!filePath || !fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Photo not found" });
+      }
+
+      res.setHeader("Content-Type", uploadRecord.mimeType);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Content-Disposition", "inline");
+      res.sendFile(filePath);
+    } catch (err) { next(err); }
+  });
+
+  app.delete("/api/uploads/:id", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const uploadId = routeParam(req, "id");
+      if (!isUploadId(uploadId)) {
+        return res.status(404).json({ message: "Reference image not found" });
+      }
+
+      const existing = await storage.getUpload(uploadId);
+      if (existing && existing.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      await consumeReferenceImage(storage, uploadId, req.user!.id);
+      res.json({ message: "Deleted from our servers" });
+    } catch (err) { next(err); }
+  });
+
+  app.post("/api/uploads", requireAuth, handlePhotoUpload, async (req: Request, res: Response, next: NextFunction) => {
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const cleanupUploads = () => Promise.all(files.map((file) => unlinkUploadedFile(file.filename)));
+
+    try {
+      cleanupExpiredUploads(storage).catch((err) => {
+        console.error("Failed to clean up expired reference images:", err);
+      });
+
+      if (files.length === 0) {
         return res.status(400).json({ message: "No files uploaded" });
       }
 
-      const results = [];
+      const validated: Array<{ file: Express.Multer.File; mimeType: string }> = [];
       for (const file of files) {
+        try {
+          const mimeType = await validateUploadedImage(file);
+          validated.push({ file, mimeType });
+        } catch (err: any) {
+          await cleanupUploads();
+          return res.status(err.status || 400).json({ message: err.message || "Invalid photo upload" });
+        }
+      }
+
+      const results = [];
+      for (const { file, mimeType } of validated) {
         const uploadRecord = await storage.createUpload({
           userId: req.user!.id,
-          filename: file.originalname,
-          path: `/uploads/${file.filename}`,
-          mimeType: file.mimetype,
+          filename: sanitizeOriginalFilename(file.originalname),
+          path: file.filename,
+          mimeType,
           size: file.size,
         });
-        results.push(uploadRecord);
+        results.push({
+          ...uploadRecord,
+          path: publicUploadPath(uploadRecord.id),
+        });
       }
 
       res.status(201).json(results);
-    } catch (err) { next(err); }
+    } catch (err) {
+      await cleanupUploads();
+      next(err);
+    }
   });
 
   // ========== AI STORY GENERATION ==========

@@ -7,16 +7,21 @@ export const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
+function getOpenAIImageModel(): string {
+  return process.env.OPENAI_IMAGE_MODEL?.trim() || "gpt-image-2.6-flare";
+}
+
 /**
  * Generate an image and return as Buffer.
- * Uses gpt-image-1 model via Replit AI Integrations.
+ * Uses OPENAI_IMAGE_MODEL (default gpt-image-2.6-flare) via Replit AI Integrations.
+ * GPT Image 2.x always returns b64_json; do not send deprecated response_format.
  */
 export async function generateImageBuffer(
   prompt: string,
   size: "1024x1024" | "512x512" | "256x256" = "1024x1024"
 ): Promise<Buffer> {
   const response = await openai.images.generate({
-    model: "gpt-image-1",
+    model: getOpenAIImageModel(),
     prompt,
     size,
   });
@@ -26,7 +31,7 @@ export async function generateImageBuffer(
 
 /**
  * Edit/combine multiple images into a composite.
- * Uses gpt-image-1 model via Replit AI Integrations.
+ * Uses OPENAI_IMAGE_MODEL (default gpt-image-2.6-flare) via Replit AI Integrations.
  */
 export async function editImages(
   imageFiles: string[],
@@ -42,7 +47,7 @@ export async function editImages(
   );
 
   const response = await openai.images.edit({
-    model: "gpt-image-1",
+    model: getOpenAIImageModel(),
     image: images,
     prompt,
   });

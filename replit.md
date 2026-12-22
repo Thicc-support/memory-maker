@@ -127,6 +127,17 @@ All routes (except auth and webhook) require authentication via `requireAuth` mi
 - `STRIPE_SECRET_KEY` — Stripe API secret key (required for payments)
 - `STRIPE_PUBLISHABLE_KEY` — Stripe publishable key (frontend, not currently used; Checkout is server-redirected)
 - `STRIPE_WEBHOOK_SECRET` — Stripe webhook signing secret (required; webhook fails closed without it)
+- `STORY_PROVIDER` — Decision #2 default `anthropic` when unset. Set `openai` to use the OpenAI story fallback
+- `ANTHROPIC_API_KEY` — Required for the default Anthropic story provider
+- `ANTHROPIC_MODEL` — Default `claude-sonnet-5-6` (Claude Sonnet 5.6). Sonnet 5.x requests omit `temperature`, `top_p`, and `top_k`
+- `ANTHROPIC_MAX_TOKENS` — Optional story output cap (default `4096`) because Sonnet 5.6 adaptive thinking is always on
+- `IMAGE_PROVIDER` — Decision #2 default `gemini` when unset. `google` is accepted as an alias. Set `openai` to use the OpenAI image fallback
+- `GEMINI_API_KEY` — Required for the default Gemini illustration provider
+- `GEMINI_IMAGE_MODEL` — Default `gemini-nano-banana-3` (Nano Banana 3). Supported override: `gemini-3.1-flash-image` (Nano Banana 2)
+- `OPENAI_STORY_MODEL` — Optional OpenAI story fallback model (default `gpt-6.2-sol`)
+- `OPENAI_IMAGE_MODEL` — Optional OpenAI image fallback model (default `gpt-image-2.6-flare`; `gpt-image-2.6-sunburst` for fine detail)
+- `AI_INTEGRATIONS_OPENAI_API_KEY` — Required only when using an OpenAI story or image provider
+- `AI_INTEGRATIONS_OPENAI_BASE_URL` — Optional OpenAI-compatible base URL
 - `OBJECT_STORAGE_BUCKET` — S3-compatible bucket for generated book illustrations (required in production)
 - `OBJECT_STORAGE_ACCESS_KEY_ID` — Object storage access key (required in production)
 - `OBJECT_STORAGE_SECRET_ACCESS_KEY` — Object storage secret key (required in production)
@@ -143,4 +154,4 @@ The same object storage adapter can later back SPEC-04 one-time character refere
 - **Build Tools**: Vite, esbuild, tsx, drizzle-kit
 
 ### Potential AI Integrations
-The build script references `@google/generative-ai` and `openai` packages in its allowlist, suggesting planned or existing AI story/illustration generation features, though the implementation details are not visible in the provided files.
+Story generation defaults to Anthropic Claude Sonnet 5.6 (`claude-sonnet-5-6`). Illustrations default to Google Gemini Nano Banana 3 (`gemini-nano-banana-3`) through `@google/genai`. OpenAI remains an optional fallback (`gpt-6.2-sol` / `gpt-image-2.6-flare`).

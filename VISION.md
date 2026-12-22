@@ -177,7 +177,8 @@ script/      Build scripts (Vite + esbuild bundling)
 ### Required environment variables
 - `DATABASE_URL` — Postgres (auto-provided by Replit)
 - `SESSION_SECRET` — session cookie secret
-- `OPENAI_API_KEY` — for AI generation
+- `ANTHROPIC_API_KEY` — default story provider (Claude Sonnet 5.6 / `claude-sonnet-5-6`)
+- `GEMINI_API_KEY` — default illustration provider (Nano Banana 3 / `gemini-nano-banana-3`)
 - `STRIPE_SECRET_KEY` — payments
 - `STRIPE_PUBLISHABLE_KEY` — frontend (currently unused; checkout is server-redirect)
 - `STRIPE_WEBHOOK_SECRET` — webhook signing (webhook fails closed without it)

@@ -325,6 +325,12 @@ export async function processGenerationJob(jobId: string): Promise<void> {
       await setPageStatus(jobId, pageIndex, { pageNumber: pageIndex + 1, status: "running", error: null });
 
       try {
+        // TODO(fast-follow): load owned character reference photo bytes for this
+        // job/draft and pass them into generateIllustration(). storyPayload does
+        // not currently carry upload IDs or image bytes, so illustrations are
+        // text-prompt only. After generation (success or failure), consume and
+        // delete those reference images immediately and rely on UPLOAD_TTL_MS
+        // cleanup as a safety net.
         const imageResult = await generateIllustration(
           page.text,
           style,

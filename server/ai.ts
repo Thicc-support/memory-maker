@@ -1,10 +1,106 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
+import { z } from "zod";
+
+// Decision #2 (Dec 22, 2026) provider and model defaults.
+export const DEFAULT_STORY_PROVIDER = "anthropic";
+export const DEFAULT_IMAGE_PROVIDER = "gemini";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-6";
+export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-nano-banana-3";
+// Supported Gemini override: GEMINI_IMAGE_MODEL=gemini-3.1-flash-image (Nano Banana 2).
+export const GEMINI_NANO_BANANA_2_MODEL = "gemini-3.1-flash-image";
+export const DEFAULT_OPENAI_STORY_MODEL = "gpt-6.2-sol";
+export const DEFAULT_OPENAI_IMAGE_MODEL = "gpt-image-2.6-flare";
+// Fine-detail OpenAI image override: OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst.
+export const OPENAI_IMAGE_SUNBURST_MODEL = "gpt-image-2.6-sunburst";
+export const DEFAULT_ANTHROPIC_MAX_TOKENS = 4096;
+export const DEFAULT_OPENAI_MAX_COMPLETION_TOKENS = 4096;
+
+type AnthropicMessagesClient = {
+  messages: {
+    create: (body: Record<string, unknown>) => Promise<{ content?: Array<{ type?: string; text?: string }> }>;
+  };
+};
+
+type GeminiModelsClient = {
+  models: {
+    generateContent: (body: Record<string, unknown>) => Promise<unknown>;
+  };
+};
+
+type OpenAIStoryImageClient = {
+  chat: {
+    completions: {
+      create: (body: Record<string, unknown>) => Promise<{ choices?: Array<{ message?: { content?: string | null } }> }>;
+    };
+  };
+  images: {
+    generate: (body: Record<string, unknown>) => Promise<{ data?: Array<{ b64_json?: string | null; url?: string | null }> }>;
+  };
+};
 
 let openaiClient: OpenAI | null = null;
+let anthropicClient: Anthropic | null = null;
+let geminiClient: GoogleGenAI | null = null;
+let testClients: {
+  anthropic?: AnthropicMessagesClient;
+  gemini?: GeminiModelsClient;
+  openai?: OpenAIStoryImageClient;
+} | null = null;
 
-function getOpenAIClient(): OpenAI {
+export function setAiClientsForTests(clients: typeof testClients): void {
+  testClients = clients;
+}
+
+export function resetAiClientsForTests(): void {
+  testClients = null;
+  openaiClient = null;
+  anthropicClient = null;
+  geminiClient = null;
+}
+
+function readEnvModel(name: string, fallback: string): string {
+  const value = process.env[name]?.trim();
+  return value || fallback;
+}
+
+function readEnvInt(name: string, fallback: number): number {
+  const parsed = Number.parseInt(process.env[name] || "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+export function getStoryProvider(): string {
+  return (process.env.STORY_PROVIDER || DEFAULT_STORY_PROVIDER).toLowerCase();
+}
+
+export function getImageProvider(): string {
+  return (process.env.IMAGE_PROVIDER || DEFAULT_IMAGE_PROVIDER).toLowerCase();
+}
+
+export function getAnthropicModel(): string {
+  return readEnvModel("ANTHROPIC_MODEL", DEFAULT_ANTHROPIC_MODEL);
+}
+
+export function getGeminiImageModel(): string {
+  // Default is Gemini Nano Banana 3. Override with gemini-3.1-flash-image (Nano Banana 2).
+  return readEnvModel("GEMINI_IMAGE_MODEL", DEFAULT_GEMINI_IMAGE_MODEL);
+}
+
+export function getOpenAIStoryModel(): string {
+  return readEnvModel("OPENAI_STORY_MODEL", DEFAULT_OPENAI_STORY_MODEL);
+}
+
+export function getOpenAIImageModel(): string {
+  return readEnvModel("OPENAI_IMAGE_MODEL", DEFAULT_OPENAI_IMAGE_MODEL);
+}
+
+export function getAnthropicMaxTokens(): number {
+  return readEnvInt("ANTHROPIC_MAX_TOKENS", DEFAULT_ANTHROPIC_MAX_TOKENS);
+}
+
+function getOpenAIClient(): OpenAIStoryImageClient {
+  if (testClients?.openai) return testClients.openai;
   if (!openaiClient) {
     const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
     if (!apiKey) {
@@ -15,41 +111,29 @@ function getOpenAIClient(): OpenAI {
       baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
     });
   }
-  return openaiClient;
+  return openaiClient as unknown as OpenAIStoryImageClient;
 }
 
-export function getStoryProvider(): string {
-  return (process.env.STORY_PROVIDER || "openai").toLowerCase();
-}
-
-export function getImageProvider(): string {
-  return (process.env.IMAGE_PROVIDER || "openai").toLowerCase();
-}
-
-const anthropicModel = process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest";
-let anthropicClient: Anthropic | null = null;
-
-function getAnthropicClient(): Anthropic {
+function getAnthropicClient(): AnthropicMessagesClient {
+  if (testClients?.anthropic) return testClients.anthropic;
   if (!anthropicClient) {
     if (!process.env.ANTHROPIC_API_KEY) {
       throw new Error("ANTHROPIC_API_KEY is required when STORY_PROVIDER is anthropic.");
     }
     anthropicClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   }
-  return anthropicClient;
+  return anthropicClient as unknown as AnthropicMessagesClient;
 }
 
-const geminiImageModel = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image-preview";
-let geminiClient: GoogleGenAI | null = null;
-
-function getGeminiClient(): GoogleGenAI {
+function getGeminiClient(): GeminiModelsClient {
+  if (testClients?.gemini) return testClients.gemini;
   if (!geminiClient) {
     if (!process.env.GEMINI_API_KEY) {
       throw new Error("GEMINI_API_KEY is required when IMAGE_PROVIDER is gemini or google.");
     }
     geminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   }
-  return geminiClient;
+  return geminiClient as unknown as GeminiModelsClient;
 }
 
 interface StoryProfileContext {
@@ -169,19 +253,46 @@ Return ONLY a JSON array with ${pageCount} objects, each having "text" and "page
 Example: [{"text": "Once upon a time...", "pageNumber": 1}, ...]`;
 }
 
+const storyPageSchema = z.object({
+  text: z.string(),
+  pageNumber: z.union([z.number(), z.string()]).optional(),
+}).passthrough();
+
+const storyPagesSchema = z.array(storyPageSchema).min(1);
+
+export function stripJsonFences(content: string): string {
+  const trimmed = content.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fenced) return fenced[1].trim();
+  const innerFence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (innerFence) return innerFence[1].trim();
+  return trimmed;
+}
+
 function normalizeStoryPages(content: string, pageCount: number): Array<{ text: string; pageNumber: number }> {
-  const jsonMatch = content.match(/\[[\s\S]*\]/);
+  const unfenced = stripJsonFences(content);
+  const jsonMatch = unfenced.match(/\[[\s\S]*\]/);
   if (!jsonMatch) {
     throw new Error("Failed to parse story response");
   }
 
-  let pages = JSON.parse(jsonMatch[0]);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonMatch[0]);
+  } catch {
+    throw new Error("Failed to parse story response");
+  }
 
-  if (!Array.isArray(pages) || pages.length === 0) {
+  const validated = storyPagesSchema.safeParse(parsed);
+  if (!validated.success) {
     throw new Error("Invalid story format returned");
   }
 
-  pages = pages.filter((p: any) => p && typeof p.text === "string" && p.text.trim().length > 0);
+  let pages = validated.data.filter((page) => page.text.trim().length > 0);
+
+  if (pages.length === 0) {
+    throw new Error("Invalid story format returned");
+  }
 
   while (pages.length < pageCount) {
     pages.push({
@@ -190,37 +301,47 @@ function normalizeStoryPages(content: string, pageCount: number): Array<{ text: 
     });
   }
 
-  return pages.slice(0, pageCount).map((p: any, i: number) => ({
-    text: p.text,
+  return pages.slice(0, pageCount).map((page, i) => ({
+    text: page.text,
     pageNumber: i + 1,
   }));
 }
 
+export function buildAnthropicStoryRequest(prompt: string): Record<string, unknown> {
+  // Claude Sonnet 5.x rejects non-default temperature, top_p, and top_k with HTTP 400.
+  // Omit sampling params entirely. Adaptive thinking is always on, so max_tokens
+  // needs extra headroom for thinking plus the ~30% tokenizer increase.
+  return {
+    model: getAnthropicModel(),
+    max_tokens: getAnthropicMaxTokens(),
+    messages: [{ role: "user", content: prompt }],
+  };
+}
+
 async function generateAnthropicStory(prompt: string): Promise<string> {
   const anthropic = getAnthropicClient();
+  const response = await anthropic.messages.create(buildAnthropicStoryRequest(prompt));
+  const blocks = Array.isArray(response.content) ? response.content : [];
 
-  const response = await anthropic.messages.create({
-    model: anthropicModel,
-    max_tokens: 2200,
-    temperature: 0.8,
-    messages: [{ role: "user", content: prompt }],
-  });
-
-  return response.content
-    .map((block) => (block.type === "text" ? block.text : ""))
+  return blocks
+    .map((block) => (block.type === "text" && typeof block.text === "string" ? block.text : ""))
     .join("\n")
     .trim();
 }
 
-async function generateOpenAIStory(prompt: string): Promise<string> {
-  const response = await getOpenAIClient().chat.completions.create({
-    model: "gpt-4o",
+export function buildOpenAIStoryRequest(prompt: string): Record<string, unknown> {
+  // gpt-6.2-sol is a reasoning model: omit temperature/top_p and use
+  // max_completion_tokens instead of deprecated max_tokens.
+  return {
+    model: getOpenAIStoryModel(),
     messages: [{ role: "user", content: prompt }],
-    temperature: 0.8,
-    max_tokens: 2000,
-  });
+    max_completion_tokens: DEFAULT_OPENAI_MAX_COMPLETION_TOKENS,
+  };
+}
 
-  return response.choices[0]?.message?.content || "[]";
+async function generateOpenAIStory(prompt: string): Promise<string> {
+  const response = await getOpenAIClient().chat.completions.create(buildOpenAIStoryRequest(prompt));
+  return response.choices?.[0]?.message?.content || "[]";
 }
 
 const MOCK_PNG_DATA_URL =
@@ -250,9 +371,10 @@ export async function generateStory(input: StoryInput): Promise<Array<{ text: st
   }
 
   const prompt = buildStoryPrompt(input);
-  const content = getStoryProvider() === "anthropic"
-    ? await generateAnthropicStory(prompt)
-    : await generateOpenAIStory(prompt);
+  const storyProvider = getStoryProvider();
+  const content = storyProvider === "openai"
+    ? await generateOpenAIStory(prompt)
+    : await generateAnthropicStory(prompt);
 
   return normalizeStoryPages(content, pageCount);
 }
@@ -294,14 +416,21 @@ Requirements:
 - Avoid horror, weapons, generic anime, and overly glossy 3D/Pixar style`;
 }
 
-async function generateOpenAIIllustration(prompt: string): Promise<string> {
-  const response = await getOpenAIClient().images.generate({
-    model: "gpt-image-1",
+export function buildOpenAIImageRequest(prompt: string): Record<string, unknown> {
+  // GPT Image 2.x always returns b64_json. Do not send deprecated response_format.
+  return {
+    model: getOpenAIImageModel(),
     prompt,
     n: 1,
     size: "1024x1024",
     quality: "medium",
-  });
+  };
+}
+
+async function generateOpenAIIllustration(prompt: string): Promise<string> {
+  // TODO(fast-follow): include character reference photo bytes in the OpenAI
+  // image request when IMAGE_PROVIDER=openai. Current calls send text only.
+  const response = await getOpenAIClient().images.generate(buildOpenAIImageRequest(prompt));
 
   const imageData = response.data?.[0];
   if (!imageData) {
@@ -311,9 +440,6 @@ async function generateOpenAIIllustration(prompt: string): Promise<string> {
   if (imageData.b64_json) {
     return `data:image/png;base64,${imageData.b64_json}`;
   }
-  if (imageData.url) {
-    return imageData.url;
-  }
 
   throw new Error("No image data returned");
 }
@@ -321,8 +447,13 @@ async function generateOpenAIIllustration(prompt: string): Promise<string> {
 async function generateGeminiIllustration(prompt: string): Promise<string> {
   const gemini = getGeminiClient();
 
+  // Keep the installed @google/genai ^2.2.0 generateContent shape. Image bytes
+  // are read from candidates[].content.parts[].inlineData.{mimeType,data}.
+  // TODO(fast-follow): pass character reference photo bytes as additional
+  // inlineData parts here, then consume-and-delete those uploads immediately
+  // after generation (including failures) with the existing TTL lifecycle.
   const response = await gemini.models.generateContent({
-    model: geminiImageModel,
+    model: getGeminiImageModel(),
     contents: [
       {
         role: "user",
@@ -331,7 +462,7 @@ async function generateGeminiIllustration(prompt: string): Promise<string> {
     ],
     config: {
       responseModalities: ["TEXT", "IMAGE"],
-    } as any,
+    },
   });
 
   const image = extractGeminiImage(response);
@@ -356,6 +487,7 @@ function extractGeminiImage(response: unknown): { mimeType: string; base64: stri
 
     for (const part of parts) {
       if (!part || typeof part !== "object") continue;
+      if ((part as { thought?: unknown }).thought === true) continue;
       const inlineData = (part as { inlineData?: unknown }).inlineData;
       if (!inlineData || typeof inlineData !== "object") continue;
       const data = (inlineData as { data?: unknown }).data;
@@ -379,6 +511,12 @@ export async function generateIllustration(
   pageNumber: number,
   totalPages: number
 ): Promise<string> {
+  // TODO(fast-follow): accept uploaded character reference photo bytes and pass
+  // them into generateGeminiIllustration() / generateOpenAIIllustration().
+  // Today this function only sends a text prompt. After the illustration is
+  // produced (success or failure), call consumeReferenceImages() and keep the
+  // upload TTL lifecycle as a safety net. Do not expand this model-upgrade PR
+  // into the object-storage rewrite.
   if (isAiMockEnabled()) {
     await maybeMockDelay("AI_MOCK_ILLUSTRATION_DELAY_MS");
     const failPages = (process.env.AI_MOCK_FAIL_PAGES || "")

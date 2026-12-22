@@ -21,6 +21,14 @@ import {
   generateBookSchema,
 } from "./validation";
 import { completeAiUsage, enforceAiQuota, QuotaExceededError } from "./quotas";
+import { loadBookPageImage, persistGeneratedIllustration, presentBook } from "./bookImages";
+import {
+  estimateTotalPages,
+  kickGenerationWorker,
+  publicGenerationJob,
+  retryGenerationJob,
+  startGenerationWorker,
+} from "./generationJobs";
 import fs from "fs";
 import {
   cleanupExpiredUploads,
@@ -95,6 +103,7 @@ export async function registerRoutes(
 ): Promise<Server> {
   setupAuth(app);
   registerStripeRoutes(app);
+  startGenerationWorker();
 
   // User photos are never served as public static files. Any leftover /uploads
   // URL requires a session; ownership is enforced on GET /api/uploads/:id.
@@ -157,7 +166,7 @@ export async function registerRoutes(
   app.get("/api/books", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const books = await storage.getBooksByUser(req.user!.id);
-      res.json(books);
+      res.json(books.map((book) => presentBook(book)));
     } catch (err) { next(err); }
   });
 
@@ -167,7 +176,45 @@ export async function registerRoutes(
       if (!book || book.userId !== req.user!.id) {
         return res.status(404).json({ message: "Book not found" });
       }
-      res.json(book);
+      res.json(presentBook(book));
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/books/:id/pages/:pageIndex/image", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const book = await storage.getBook(routeParam(req, "id"));
+      if (!book) {
+        return res.status(404).json({ message: "Book not found" });
+      }
+      if (book.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      const pageIndex = Number.parseInt(routeParam(req, "pageIndex"), 10);
+      const pages = book.pages || [];
+      if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length) {
+        return res.status(404).json({ message: "Page image not found" });
+      }
+
+      const image = pages[pageIndex]?.image || "";
+      if (!image) {
+        return res.status(404).json({ message: "Page image not found" });
+      }
+
+      if (image.startsWith("https://") || image.startsWith("http://")) {
+        return res.redirect(image);
+      }
+
+      const stored = await loadBookPageImage(image);
+      if (!stored) {
+        return res.status(404).json({ message: "Page image not found" });
+      }
+
+      res.setHeader("Content-Type", stored.contentType);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "private, max-age=3600");
+      res.setHeader("Content-Disposition", "inline");
+      res.send(stored.body);
     } catch (err) { next(err); }
   });
 
@@ -210,7 +257,7 @@ export async function registerRoutes(
         }
       }
 
-      res.status(201).json(book);
+      res.status(201).json(presentBook(book));
     } catch (err) { next(err); }
   });
 
@@ -223,7 +270,7 @@ export async function registerRoutes(
       const body = parseBody(bookPatchSchema, req.body, res);
       if (!body) return;
       const updated = await storage.updateBook(routeParam(req, "id"), body);
-      res.json(updated);
+      res.json(updated ? presentBook(updated) : updated);
     } catch (err) { next(err); }
   });
 
@@ -405,54 +452,46 @@ export async function registerRoutes(
         draftData = { ...draft, ...body };
       }
 
-      let profileContext: {
-        name: string;
-        relationship: string;
-        age?: string;
-        personality?: string;
-        appearance?: string;
-        interests?: string;
-        catchphrases?: string;
-        storyHistory?: Array<{ bookTitle: string; summary: string; themes: string[] }>;
-        aiNotes?: string;
-      } | undefined;
       if (profileId) {
         const profile = await storage.getStoryProfile(profileId);
-        if (profile && profile.userId === req.user!.id) {
-          profileContext = {
-            name: profile.name,
-            relationship: profile.relationship,
-            age: profile.age || undefined,
-            personality: profile.personality || undefined,
-            appearance: profile.appearance || undefined,
-            interests: profile.interests || undefined,
-            catchphrases: profile.catchphrases || undefined,
-            storyHistory: (profile.storyHistory || []).map((h: any) => ({
-              bookTitle: h.bookTitle,
-              summary: h.summary,
-              themes: h.themes,
-            })),
-            aiNotes: profile.aiNotes || undefined,
-          };
+        if (profile && profile.userId !== req.user!.id) {
+          return res.status(404).json({ message: "Profile not found" });
         }
       }
 
-      const customerInsightsData = await storage.getCustomerInsights(req.user!.id);
-      const customerPreferences = customerInsightsData ? {
-        preferredThemes: customerInsightsData.preferredThemes as string[],
-        preferredStyles: customerInsightsData.preferredStyles as string[],
-        totalBooks: customerInsightsData.totalBooks,
-      } : undefined;
+      let eventId: string;
+      try {
+        eventId = await enforceAiQuota({
+          userId: req.user!.id,
+          kind: "book",
+          route: "/api/generate/book",
+        });
+      } catch (err) {
+        if (err instanceof QuotaExceededError) {
+          return res.status(429).json({ message: err.message });
+        }
+        throw err;
+      }
 
-      const book = await runWithAiQuota(
-        req,
-        res,
-        next,
-        "book",
-        "/api/generate/book",
-        `${getStoryProvider()}+${getImageProvider()}`,
-        async () => {
-          const storyPages = await generateStory({
+      const totalPages = estimateTotalPages(
+        draftData.bookLength || "Standard Story",
+        draftData.recipientAge || "5",
+      );
+
+      try {
+        const job = await storage.createGenerationJob({
+          userId: req.user!.id,
+          bookId: null,
+          status: "queued",
+          totalPages,
+          completedPages: 0,
+          failedPages: 0,
+          pageStatuses: [],
+          error: null,
+          storyPayload: {
+            draftId: draftId || null,
+            selectedStyle: selectedStyle || draftData.selectedStyle || "whimsical",
+            profileId: profileId || null,
             title: draftData.title || `Book for ${draftData.recipientName || "the reader"}`,
             recipientName: draftData.recipientName || "the reader",
             recipientAge: draftData.recipientAge || "5",
@@ -460,75 +499,58 @@ export async function registerRoutes(
             subject: draftData.subject || draftData.recipientName || "a brave child",
             bookType: draftData.bookType || "Story Book",
             bookLength: draftData.bookLength || "Standard Story",
-            style: selectedStyle || draftData.selectedStyle || "whimsical",
             interviewAnswers: draftData.interviewAnswers || {},
             messages: draftData.messages || [],
-            profileContext,
-            customerPreferences,
-          });
+            usageEventId: eventId,
+          },
+        });
 
-          const style = selectedStyle || draftData.selectedStyle || "whimsical";
-          const theme = draftData.theme || "Adventure";
-          const recipientName = draftData.recipientName || "the reader";
+        kickGenerationWorker();
+        res.status(202).json({
+          jobId: job.id,
+          status: job.status,
+          totalPages: job.totalPages,
+          completedPages: job.completedPages,
+        });
+      } catch (err) {
+        await completeAiUsage({
+          eventId,
+          provider: `${getStoryProvider()}+${getImageProvider()}`,
+          status: "error",
+          durationMs: 0,
+        }).catch(() => {});
+        throw err;
+      }
+    } catch (err) { next(err); }
+  });
 
-          const pagesWithImages = [];
-          for (const page of storyPages) {
-            try {
-              const imageUrl = await generateIllustration(
-                page.text,
-                style,
-                recipientName,
-                theme,
-                page.pageNumber,
-                storyPages.length
-              );
-              pagesWithImages.push({ text: page.text, image: imageUrl });
-            } catch (imgErr) {
-              console.error(`Failed to generate illustration for page ${page.pageNumber}:`, imgErr);
-              pagesWithImages.push({ text: page.text, image: "" });
-            }
-          }
+  app.get("/api/generation-jobs/:id", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const job = await storage.getGenerationJob(routeParam(req, "id"));
+      if (!job) {
+        return res.status(404).json({ message: "Generation job not found" });
+      }
+      if (job.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      res.json(publicGenerationJob(job));
+    } catch (err) { next(err); }
+  });
 
-          const created = await storage.createBook({
-            userId: req.user!.id,
-            title: draftData.title || `Book for ${recipientName}`,
-            recipientName,
-            theme,
-            style,
-            pages: pagesWithImages,
-            format: "digital",
-            status: "generated",
-            draftId: draftId || null,
-          });
-
-          if (draftId) {
-            await storage.updateDraft(draftId, { step: "preview", progress: 100 });
-          }
-
-          if (profileId) {
-            const profile = await storage.getStoryProfile(profileId);
-            if (profile && profile.userId === req.user!.id) {
-              const history = [...(profile.storyHistory || []), {
-                bookId: created.id,
-                bookTitle: created.title,
-                summary: pagesWithImages.map((p: any) => p.text).join(" ").slice(0, 500),
-                themes: [theme].filter(Boolean) as string[],
-                createdAt: new Date().toISOString(),
-              }];
-              storage.updateStoryProfile(profile.id, { storyHistory: history }).catch(() => {});
-            }
-          }
-
-          storage.trackBehavior(req.user!.id, "book_generated", {
-            bookId: created.id, theme, style, profileId: profileId || null, pageCount: pagesWithImages.length,
-          }).catch(() => {});
-
-          return created;
-        },
-      );
-      if (book === undefined) return;
-
-      res.status(201).json(book);
+  app.post("/api/generation-jobs/:id/retry", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const job = await storage.getGenerationJob(routeParam(req, "id"));
+      if (!job) {
+        return res.status(404).json({ message: "Generation job not found" });
+      }
+      if (job.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      if (job.status !== "failed") {
+        return res.status(409).json({ message: "Only failed generation jobs can be retried" });
+      }
+      const retried = await retryGenerationJob(job);
+      res.status(202).json(publicGenerationJob(retried));
     } catch (err) { next(err); }
   });
 
@@ -568,10 +590,16 @@ export async function registerRoutes(
       );
       if (imageUrl === undefined) return;
 
-      pages[pageIndex] = { text, image: imageUrl };
+      const objectKey = await persistGeneratedIllustration({
+        userId: req.user!.id,
+        bookId: book.id,
+        pageIndex,
+        imageResult: imageUrl,
+      });
+      pages[pageIndex] = { text, image: objectKey };
 
       const updated = await storage.updateBook(routeParam(req, "id"), { pages });
-      res.json(updated);
+      res.json(updated ? presentBook(updated) : updated);
     } catch (err) { next(err); }
   });
 
@@ -595,7 +623,7 @@ export async function registerRoutes(
 
       pages[pageIndex] = { ...pages[pageIndex], text };
       const updated = await storage.updateBook(routeParam(req, "id"), { pages });
-      res.json(updated);
+      res.json(updated ? presentBook(updated) : updated);
     } catch (err) { next(err); }
   });
 

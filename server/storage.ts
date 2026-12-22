@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Draft, type InsertDraft, type Book, type InsertBook, type Order, type InsertOrder, type Favorite, type InsertFavorite, type Upload, type InsertUpload, type StoryProfile, type InsertStoryProfile, type CustomerInsights, type InsertCustomerInsights, users, drafts, books, orders, favorites, uploads, storyProfiles, customerInsights } from "@shared/schema";
+import { type User, type InsertUser, type Draft, type InsertDraft, type Book, type InsertBook, type Order, type InsertOrder, type Favorite, type InsertFavorite, type Upload, type InsertUpload, type StoryProfile, type InsertStoryProfile, type CustomerInsights, type InsertCustomerInsights, type GenerationJob, type InsertGenerationJob, users, drafts, books, orders, favorites, uploads, storyProfiles, customerInsights, generationJobs } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, lt, isNull, or } from "drizzle-orm";
 
@@ -48,6 +48,10 @@ export interface IStorage {
   getCustomerInsights(userId: string): Promise<CustomerInsights | undefined>;
   upsertCustomerInsights(userId: string, data: Partial<InsertCustomerInsights>): Promise<CustomerInsights>;
   trackBehavior(userId: string, action: string, details: Record<string, any>): Promise<void>;
+
+  getGenerationJob(id: string): Promise<GenerationJob | undefined>;
+  createGenerationJob(job: InsertGenerationJob): Promise<GenerationJob>;
+  updateGenerationJob(id: string, data: Partial<InsertGenerationJob> & Partial<GenerationJob>): Promise<GenerationJob | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -250,6 +254,25 @@ export class DatabaseStorage implements IStorage {
     }
     const [created] = await db.insert(customerInsights).values({ userId, ...data }).returning();
     return created;
+  }
+
+  async getGenerationJob(id: string): Promise<GenerationJob | undefined> {
+    const [job] = await db.select().from(generationJobs).where(eq(generationJobs.id, id));
+    return job;
+  }
+
+  async createGenerationJob(job: InsertGenerationJob): Promise<GenerationJob> {
+    const [created] = await db.insert(generationJobs).values(job).returning();
+    return created;
+  }
+
+  async updateGenerationJob(id: string, data: Partial<InsertGenerationJob> & Partial<GenerationJob>): Promise<GenerationJob | undefined> {
+    const [updated] = await db
+      .update(generationJobs)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(generationJobs.id, id))
+      .returning();
+    return updated;
   }
 
   async trackBehavior(userId: string, action: string, details: Record<string, any>): Promise<void> {

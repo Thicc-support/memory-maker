@@ -2,8 +2,25 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
-import { generateStory, generateIllustration } from "./ai";
-import { registerStripeRoutes } from "./stripe";
+import { generateStory, generateIllustration, getStoryProvider, getImageProvider } from "./ai";
+import { registerStripeRoutes, BOOK_PRICES } from "./stripe";
+import {
+  parseBody,
+  draftWriteSchema,
+  draftPatchSchema,
+  bookWriteSchema,
+  bookPatchSchema,
+  storyProfileWriteSchema,
+  storyProfilePatchSchema,
+  pageTextPatchSchema,
+  regeneratePageSchema,
+  favoriteWriteSchema,
+  orderWriteSchema,
+  generateStorySchema,
+  generateIllustrationSchema,
+  generateBookSchema,
+} from "./validation";
+import { completeAiUsage, enforceAiQuota, QuotaExceededError } from "./quotas";
 import fs from "fs";
 import {
   cleanupExpiredUploads,
@@ -28,6 +45,48 @@ function requireAuth(req: any, res: any, next: any) {
     return res.status(401).json({ message: "Not authenticated" });
   }
   next();
+}
+
+async function runWithAiQuota<T>(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  kind: "story" | "illustration" | "book" | "regen",
+  route: string,
+  provider: string,
+  work: () => Promise<T>,
+): Promise<T | undefined> {
+  let eventId: string;
+  try {
+    eventId = await enforceAiQuota({ userId: req.user!.id, kind, route });
+  } catch (err) {
+    if (err instanceof QuotaExceededError) {
+      res.status(429).json({ message: err.message });
+      return undefined;
+    }
+    next(err);
+    return undefined;
+  }
+
+  const started = Date.now();
+  try {
+    const result = await work();
+    await completeAiUsage({
+      eventId,
+      provider,
+      status: "success",
+      durationMs: Date.now() - started,
+    }).catch(() => {});
+    return result;
+  } catch (err) {
+    await completeAiUsage({
+      eventId,
+      provider,
+      status: "error",
+      durationMs: Date.now() - started,
+    }).catch(() => {});
+    throw err;
+  }
 }
 
 export async function registerRoutes(
@@ -63,7 +122,9 @@ export async function registerRoutes(
 
   app.post("/api/drafts", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const draft = await storage.createDraft({ ...req.body, userId: req.user!.id });
+      const body = parseBody(draftWriteSchema, req.body, res);
+      if (!body) return;
+      const draft = await storage.createDraft({ ...body, userId: req.user!.id, title: body.title || "Untitled Story" });
       res.status(201).json(draft);
     } catch (err) { next(err); }
   });
@@ -74,7 +135,9 @@ export async function registerRoutes(
       if (!draft || draft.userId !== req.user!.id) {
         return res.status(404).json({ message: "Draft not found" });
       }
-      const updated = await storage.updateDraft(routeParam(req, "id"), req.body);
+      const body = parseBody(draftPatchSchema, req.body, res);
+      if (!body) return;
+      const updated = await storage.updateDraft(routeParam(req, "id"), body);
       res.json(updated);
     } catch (err) { next(err); }
   });
@@ -110,7 +173,15 @@ export async function registerRoutes(
 
   app.post("/api/books", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const book = await storage.createBook({ ...req.body, userId: req.user!.id });
+      const body = parseBody(bookWriteSchema, req.body, res);
+      if (!body) return;
+      const { profileId, ...bookFields } = body;
+      const book = await storage.createBook({
+        ...bookFields,
+        userId: req.user!.id,
+        format: bookFields.format || "digital",
+        status: bookFields.status || "generated",
+      });
 
       storage.trackBehavior(req.user!.id, "book_created", {
         bookId: book.id, title: book.title, theme: book.theme, style: book.style,
@@ -125,8 +196,8 @@ export async function registerRoutes(
         preferredStyles: styles as string[],
       }).catch(() => {});
 
-      if (req.body.profileId) {
-        const profile = await storage.getStoryProfile(req.body.profileId);
+      if (profileId) {
+        const profile = await storage.getStoryProfile(profileId);
         if (profile && profile.userId === req.user!.id) {
           const history = [...(profile.storyHistory || []), {
             bookId: book.id,
@@ -149,7 +220,9 @@ export async function registerRoutes(
       if (!book || book.userId !== req.user!.id) {
         return res.status(404).json({ message: "Book not found" });
       }
-      const updated = await storage.updateBook(routeParam(req, "id"), req.body);
+      const body = parseBody(bookPatchSchema, req.body, res);
+      if (!body) return;
+      const updated = await storage.updateBook(routeParam(req, "id"), body);
       res.json(updated);
     } catch (err) { next(err); }
   });
@@ -249,29 +322,40 @@ export async function registerRoutes(
   // ========== AI STORY GENERATION ==========
   app.post("/api/generate/story", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { draftId } = req.body;
-      let draftData = req.body;
+      const body = parseBody(generateStorySchema, req.body, res);
+      if (!body) return;
+      const { draftId } = body;
+      let draftData: Record<string, any> = body;
 
       if (draftId) {
         const draft = await storage.getDraft(draftId);
         if (!draft || draft.userId !== req.user!.id) {
           return res.status(404).json({ message: "Draft not found" });
         }
-        draftData = { ...draft, ...req.body };
+        draftData = { ...draft, ...body };
       }
 
-      const pages = await generateStory({
-        title: draftData.title || `Book for ${draftData.recipientName || "the reader"}`,
-        recipientName: draftData.recipientName || "the reader",
-        recipientAge: draftData.recipientAge || "5",
-        theme: draftData.theme || "Adventure",
-        subject: draftData.subject || draftData.recipientName || "a brave child",
-        bookType: draftData.bookType || "Story Book",
-        bookLength: draftData.bookLength || "Standard Story",
-        style: draftData.selectedStyle || "whimsical",
-        interviewAnswers: draftData.interviewAnswers || {},
-        messages: draftData.messages || [],
-      });
+      const pages = await runWithAiQuota(
+        req,
+        res,
+        next,
+        "story",
+        "/api/generate/story",
+        getStoryProvider(),
+        () => generateStory({
+          title: draftData.title || `Book for ${draftData.recipientName || "the reader"}`,
+          recipientName: draftData.recipientName || "the reader",
+          recipientAge: draftData.recipientAge || "5",
+          theme: draftData.theme || "Adventure",
+          subject: draftData.subject || draftData.recipientName || "a brave child",
+          bookType: draftData.bookType || "Story Book",
+          bookLength: draftData.bookLength || "Standard Story",
+          style: draftData.selectedStyle || "whimsical",
+          interviewAnswers: draftData.interviewAnswers || {},
+          messages: draftData.messages || [],
+        }),
+      );
+      if (pages === undefined) return;
 
       res.json({ pages });
     } catch (err) { next(err); }
@@ -280,16 +364,27 @@ export async function registerRoutes(
   // ========== AI ILLUSTRATION GENERATION ==========
   app.post("/api/generate/illustration", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { pageText, style, recipientName, theme, pageNumber, totalPages } = req.body;
+      const body = parseBody(generateIllustrationSchema, req.body, res);
+      if (!body) return;
+      const { pageText, style, recipientName, theme, pageNumber, totalPages } = body;
 
-      const imageUrl = await generateIllustration(
-        pageText,
-        style || "whimsical",
-        recipientName || "the character",
-        theme || "Adventure",
-        pageNumber || 1,
-        totalPages || 8
+      const imageUrl = await runWithAiQuota(
+        req,
+        res,
+        next,
+        "illustration",
+        "/api/generate/illustration",
+        getImageProvider(),
+        () => generateIllustration(
+          pageText,
+          style || "whimsical",
+          recipientName || "the character",
+          theme || "Adventure",
+          pageNumber || 1,
+          totalPages || 8
+        ),
       );
+      if (imageUrl === undefined) return;
 
       res.json({ imageUrl });
     } catch (err) { next(err); }
@@ -297,18 +392,30 @@ export async function registerRoutes(
 
   app.post("/api/generate/book", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { draftId, selectedStyle, profileId } = req.body;
-      let draftData = req.body;
+      const body = parseBody(generateBookSchema, req.body, res);
+      if (!body) return;
+      const { draftId, selectedStyle, profileId } = body;
+      let draftData: Record<string, any> = body;
 
       if (draftId) {
         const draft = await storage.getDraft(draftId);
         if (!draft || draft.userId !== req.user!.id) {
           return res.status(404).json({ message: "Draft not found" });
         }
-        draftData = { ...draft, ...req.body };
+        draftData = { ...draft, ...body };
       }
 
-      let profileContext;
+      let profileContext: {
+        name: string;
+        relationship: string;
+        age?: string;
+        personality?: string;
+        appearance?: string;
+        interests?: string;
+        catchphrases?: string;
+        storyHistory?: Array<{ bookTitle: string; summary: string; themes: string[] }>;
+        aiNotes?: string;
+      } | undefined;
       if (profileId) {
         const profile = await storage.getStoryProfile(profileId);
         if (profile && profile.userId === req.user!.id) {
@@ -337,76 +444,89 @@ export async function registerRoutes(
         totalBooks: customerInsightsData.totalBooks,
       } : undefined;
 
-      const storyPages = await generateStory({
-        title: draftData.title || `Book for ${draftData.recipientName || "the reader"}`,
-        recipientName: draftData.recipientName || "the reader",
-        recipientAge: draftData.recipientAge || "5",
-        theme: draftData.theme || "Adventure",
-        subject: draftData.subject || draftData.recipientName || "a brave child",
-        bookType: draftData.bookType || "Story Book",
-        bookLength: draftData.bookLength || "Standard Story",
-        style: selectedStyle || draftData.selectedStyle || "whimsical",
-        interviewAnswers: draftData.interviewAnswers || {},
-        messages: draftData.messages || [],
-        profileContext,
-        customerPreferences,
-      });
+      const book = await runWithAiQuota(
+        req,
+        res,
+        next,
+        "book",
+        "/api/generate/book",
+        `${getStoryProvider()}+${getImageProvider()}`,
+        async () => {
+          const storyPages = await generateStory({
+            title: draftData.title || `Book for ${draftData.recipientName || "the reader"}`,
+            recipientName: draftData.recipientName || "the reader",
+            recipientAge: draftData.recipientAge || "5",
+            theme: draftData.theme || "Adventure",
+            subject: draftData.subject || draftData.recipientName || "a brave child",
+            bookType: draftData.bookType || "Story Book",
+            bookLength: draftData.bookLength || "Standard Story",
+            style: selectedStyle || draftData.selectedStyle || "whimsical",
+            interviewAnswers: draftData.interviewAnswers || {},
+            messages: draftData.messages || [],
+            profileContext,
+            customerPreferences,
+          });
 
-      const style = selectedStyle || draftData.selectedStyle || "whimsical";
-      const theme = draftData.theme || "Adventure";
-      const recipientName = draftData.recipientName || "the reader";
+          const style = selectedStyle || draftData.selectedStyle || "whimsical";
+          const theme = draftData.theme || "Adventure";
+          const recipientName = draftData.recipientName || "the reader";
 
-      const pagesWithImages = [];
-      for (const page of storyPages) {
-        try {
-          const imageUrl = await generateIllustration(
-            page.text,
-            style,
+          const pagesWithImages = [];
+          for (const page of storyPages) {
+            try {
+              const imageUrl = await generateIllustration(
+                page.text,
+                style,
+                recipientName,
+                theme,
+                page.pageNumber,
+                storyPages.length
+              );
+              pagesWithImages.push({ text: page.text, image: imageUrl });
+            } catch (imgErr) {
+              console.error(`Failed to generate illustration for page ${page.pageNumber}:`, imgErr);
+              pagesWithImages.push({ text: page.text, image: "" });
+            }
+          }
+
+          const created = await storage.createBook({
+            userId: req.user!.id,
+            title: draftData.title || `Book for ${recipientName}`,
             recipientName,
             theme,
-            page.pageNumber,
-            storyPages.length
-          );
-          pagesWithImages.push({ text: page.text, image: imageUrl });
-        } catch (imgErr) {
-          console.error(`Failed to generate illustration for page ${page.pageNumber}:`, imgErr);
-          pagesWithImages.push({ text: page.text, image: "" });
-        }
-      }
+            style,
+            pages: pagesWithImages,
+            format: "digital",
+            status: "generated",
+            draftId: draftId || null,
+          });
 
-      const book = await storage.createBook({
-        userId: req.user!.id,
-        title: draftData.title || `Book for ${recipientName}`,
-        recipientName,
-        theme,
-        style,
-        pages: pagesWithImages,
-        format: "digital",
-        status: "generated",
-        draftId: draftId || null,
-      });
+          if (draftId) {
+            await storage.updateDraft(draftId, { step: "preview", progress: 100 });
+          }
 
-      if (draftId) {
-        await storage.updateDraft(draftId, { step: "preview", progress: 100 });
-      }
+          if (profileId) {
+            const profile = await storage.getStoryProfile(profileId);
+            if (profile && profile.userId === req.user!.id) {
+              const history = [...(profile.storyHistory || []), {
+                bookId: created.id,
+                bookTitle: created.title,
+                summary: pagesWithImages.map((p: any) => p.text).join(" ").slice(0, 500),
+                themes: [theme].filter(Boolean) as string[],
+                createdAt: new Date().toISOString(),
+              }];
+              storage.updateStoryProfile(profile.id, { storyHistory: history }).catch(() => {});
+            }
+          }
 
-      if (profileId) {
-        const profile = await storage.getStoryProfile(profileId);
-        if (profile && profile.userId === req.user!.id) {
-          const history = [...(profile.storyHistory || []), {
-            bookId: book.id,
-            bookTitle: book.title,
-            summary: pagesWithImages.map((p: any) => p.text).join(" ").slice(0, 500),
-            themes: [theme].filter(Boolean) as string[],
-            createdAt: new Date().toISOString(),
-          }];
-          storage.updateStoryProfile(profile.id, { storyHistory: history }).catch(() => {});
-        }
-      }
+          storage.trackBehavior(req.user!.id, "book_generated", {
+            bookId: created.id, theme, style, profileId: profileId || null, pageCount: pagesWithImages.length,
+          }).catch(() => {});
 
-      storage.trackBehavior(req.user!.id, "book_generated", {
-        bookId: book.id, theme, style, profileId: profileId || null, pageCount: pagesWithImages.length,
-      }).catch(() => {});
+          return created;
+        },
+      );
+      if (book === undefined) return;
 
       res.status(201).json(book);
     } catch (err) { next(err); }
@@ -420,7 +540,9 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Book not found" });
       }
 
-      const { pageIndex, newText } = req.body;
+      const body = parseBody(regeneratePageSchema, req.body, res);
+      if (!body) return;
+      const { pageIndex, newText } = body;
       const pages = [...(book.pages || [])];
 
       if (pageIndex < 0 || pageIndex >= pages.length) {
@@ -428,14 +550,23 @@ export async function registerRoutes(
       }
 
       const text = newText || pages[pageIndex].text;
-      const imageUrl = await generateIllustration(
-        text,
-        book.style || "whimsical",
-        book.recipientName || "the character",
-        book.theme || "Adventure",
-        pageIndex + 1,
-        pages.length
+      const imageUrl = await runWithAiQuota(
+        req,
+        res,
+        next,
+        "regen",
+        "/api/books/:id/regenerate-page",
+        getImageProvider(),
+        () => generateIllustration(
+          text,
+          book.style || "whimsical",
+          book.recipientName || "the character",
+          book.theme || "Adventure",
+          pageIndex + 1,
+          pages.length
+        ),
       );
+      if (imageUrl === undefined) return;
 
       pages[pageIndex] = { text, image: imageUrl };
 
@@ -453,7 +584,9 @@ export async function registerRoutes(
       }
 
       const pageIndex = parseInt(routeParam(req, "pageIndex"));
-      const { text } = req.body;
+      const body = parseBody(pageTextPatchSchema, req.body, res);
+      if (!body) return;
+      const { text } = body;
       const pages = [...(book.pages || [])];
 
       if (pageIndex < 0 || pageIndex >= pages.length) {
@@ -476,7 +609,13 @@ export async function registerRoutes(
 
   app.post("/api/favorites", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { bookId } = req.body;
+      const body = parseBody(favoriteWriteSchema, req.body, res);
+      if (!body) return;
+      const { bookId } = body;
+      const book = await storage.getBook(bookId);
+      if (!book || book.userId !== req.user!.id) {
+        return res.status(404).json({ message: "Book not found" });
+      }
       const existing = await storage.getFavorite(req.user!.id, bookId);
       if (existing) {
         return res.status(409).json({ message: "Already favorited" });
@@ -488,7 +627,14 @@ export async function registerRoutes(
 
   app.delete("/api/favorites/:id", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      await storage.deleteFavorite(routeParam(req, "id"));
+      const favorite = await storage.getFavoriteById(routeParam(req, "id"));
+      if (!favorite) {
+        return res.status(404).json({ message: "Favorite not found" });
+      }
+      if (favorite.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      await storage.deleteFavorite(favorite.id, req.user!.id);
       res.json({ message: "Removed" });
     } catch (err) { next(err); }
   });
@@ -503,36 +649,44 @@ export async function registerRoutes(
 
   app.post("/api/orders", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { bookId, format, shippingAddress } = req.body;
-      const prices: Record<string, number> = {
-        digital: 1999,
-        softcover: 3999,
-        hardcover: 5999,
-      };
+      // The web client checks out through POST /api/checkout/create-session.
+      // This route may still create a pending order, but it must not treat an
+      // unverified client request as paid revenue.
+      const body = parseBody(orderWriteSchema, req.body, res);
+      if (!body) return;
+      const { bookId, format, shippingAddress } = body;
 
-      const amount = prices[format] || 1999;
+      if (!BOOK_PRICES[format]) {
+        return res.status(400).json({ message: "Unknown book format" });
+      }
+
+      const book = await storage.getBook(bookId);
+      if (!book || book.userId !== req.user!.id) {
+        return res.status(404).json({ message: "Book not found" });
+      }
+
+      const amount = BOOK_PRICES[format].amount;
       const order = await storage.createOrder({
         userId: req.user!.id,
         bookId,
         format,
         status: "pending",
         amount,
-        shippingAddress: shippingAddress || null,
+        shippingAddress: shippingAddress ? {
+          name: shippingAddress.name || "",
+          line1: shippingAddress.line1 || "",
+          line2: shippingAddress.line2 || "",
+          city: shippingAddress.city || "",
+          state: shippingAddress.state || "",
+          zip: shippingAddress.zip || "",
+          country: shippingAddress.country || "",
+        } : null,
         stripeSessionId: null,
         stripePaymentId: null,
       });
 
-      storage.trackBehavior(req.user!.id, "order_placed", {
+      storage.trackBehavior(req.user!.id, "order_created_pending", {
         orderId: order.id, bookId, format, amount,
-      }).catch(() => {});
-
-      const insights = await storage.getCustomerInsights(req.user!.id);
-      const formats = [...new Set([...(insights?.preferredFormats || []), format].filter(Boolean))];
-      storage.upsertCustomerInsights(req.user!.id, {
-        totalOrders: (insights?.totalOrders || 0) + 1,
-        totalSpent: (insights?.totalSpent || 0) + amount,
-        preferredFormats: formats as string[],
-        lastPurchaseDate: new Date(),
       }).catch(() => {});
 
       res.status(201).json(order);
@@ -559,7 +713,9 @@ export async function registerRoutes(
 
   app.post("/api/story-profiles", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const profile = await storage.createStoryProfile({ ...req.body, userId: req.user!.id });
+      const body = parseBody(storyProfileWriteSchema, req.body, res);
+      if (!body) return;
+      const profile = await storage.createStoryProfile({ ...body, userId: req.user!.id });
       await storage.trackBehavior(req.user!.id, "profile_created", { profileId: profile.id, name: profile.name, relationship: profile.relationship });
       res.status(201).json(profile);
     } catch (err) { next(err); }
@@ -571,7 +727,9 @@ export async function registerRoutes(
       if (!profile || profile.userId !== req.user!.id) {
         return res.status(404).json({ message: "Profile not found" });
       }
-      const updated = await storage.updateStoryProfile(routeParam(req, "id"), req.body);
+      const body = parseBody(storyProfilePatchSchema, req.body, res);
+      if (!body) return;
+      const updated = await storage.updateStoryProfile(routeParam(req, "id"), body);
       res.json(updated);
     } catch (err) { next(err); }
   });

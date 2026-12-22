@@ -2,22 +2,55 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+let openaiClient: OpenAI | null = null;
 
-const storyProvider = (process.env.STORY_PROVIDER || "openai").toLowerCase();
+function getOpenAIClient(): OpenAI {
+  if (!openaiClient) {
+    const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+    if (!apiKey) {
+      throw new Error("AI_INTEGRATIONS_OPENAI_API_KEY is required when using the OpenAI story or image provider.");
+    }
+    openaiClient = new OpenAI({
+      apiKey,
+      baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    });
+  }
+  return openaiClient;
+}
+
+export function getStoryProvider(): string {
+  return (process.env.STORY_PROVIDER || "openai").toLowerCase();
+}
+
+export function getImageProvider(): string {
+  return (process.env.IMAGE_PROVIDER || "openai").toLowerCase();
+}
+
 const anthropicModel = process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest";
-const anthropic = process.env.ANTHROPIC_API_KEY
-  ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
-  : null;
+let anthropicClient: Anthropic | null = null;
 
-const imageProvider = (process.env.IMAGE_PROVIDER || "openai").toLowerCase();
+function getAnthropicClient(): Anthropic {
+  if (!anthropicClient) {
+    if (!process.env.ANTHROPIC_API_KEY) {
+      throw new Error("ANTHROPIC_API_KEY is required when STORY_PROVIDER is anthropic.");
+    }
+    anthropicClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  }
+  return anthropicClient;
+}
+
 const geminiImageModel = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image-preview";
-const gemini = process.env.GEMINI_API_KEY
-  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
-  : null;
+let geminiClient: GoogleGenAI | null = null;
+
+function getGeminiClient(): GoogleGenAI {
+  if (!geminiClient) {
+    if (!process.env.GEMINI_API_KEY) {
+      throw new Error("GEMINI_API_KEY is required when IMAGE_PROVIDER is gemini or google.");
+    }
+    geminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  }
+  return geminiClient;
+}
 
 interface StoryProfileContext {
   name: string;
@@ -164,9 +197,7 @@ function normalizeStoryPages(content: string, pageCount: number): Array<{ text: 
 }
 
 async function generateAnthropicStory(prompt: string): Promise<string> {
-  if (!anthropic) {
-    throw new Error("ANTHROPIC_API_KEY is required when STORY_PROVIDER is anthropic.");
-  }
+  const anthropic = getAnthropicClient();
 
   const response = await anthropic.messages.create({
     model: anthropicModel,
@@ -182,7 +213,7 @@ async function generateAnthropicStory(prompt: string): Promise<string> {
 }
 
 async function generateOpenAIStory(prompt: string): Promise<string> {
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAIClient().chat.completions.create({
     model: "gpt-4o",
     messages: [{ role: "user", content: prompt }],
     temperature: 0.8,
@@ -195,7 +226,7 @@ async function generateOpenAIStory(prompt: string): Promise<string> {
 export async function generateStory(input: StoryInput): Promise<Array<{ text: string; pageNumber: number }>> {
   const pageCount = pageCountForLength(input.bookLength, input.recipientAge);
   const prompt = buildStoryPrompt(input);
-  const content = storyProvider === "anthropic"
+  const content = getStoryProvider() === "anthropic"
     ? await generateAnthropicStory(prompt)
     : await generateOpenAIStory(prompt);
 
@@ -240,7 +271,7 @@ Requirements:
 }
 
 async function generateOpenAIIllustration(prompt: string): Promise<string> {
-  const response = await openai.images.generate({
+  const response = await getOpenAIClient().images.generate({
     model: "gpt-image-1",
     prompt,
     n: 1,
@@ -264,9 +295,7 @@ async function generateOpenAIIllustration(prompt: string): Promise<string> {
 }
 
 async function generateGeminiIllustration(prompt: string): Promise<string> {
-  if (!gemini) {
-    throw new Error("GEMINI_API_KEY is required when IMAGE_PROVIDER is google.");
-  }
+  const gemini = getGeminiClient();
 
   const response = await gemini.models.generateContent({
     model: geminiImageModel,
@@ -328,6 +357,7 @@ export async function generateIllustration(
 ): Promise<string> {
   const prompt = buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages);
 
+  const imageProvider = getImageProvider();
   if (imageProvider === "google" || imageProvider === "gemini") {
     return generateGeminiIllustration(prompt);
   }

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, ShoppingCart, Truck, Edit3, RefreshCw, Check, X, Loader2, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShoppingCart, Truck, Edit3, RefreshCw, Check, X, Loader2, Heart, Download } from "lucide-react";
 import { FormatSelector, FormatType } from "@/components/FormatSelector";
 import { useToast } from "@/hooks/use-toast";
+import { downloadBookPdf } from "@/lib/pdfDownload";
 
 interface BookPage {
   text: string;
@@ -14,11 +15,12 @@ interface BookPreviewProps {
   bookId?: string;
   title?: string;
   pages?: BookPage[];
+  canDownloadPdf?: boolean;
   onOrder?: (format: string) => void;
   onFavorite?: () => void;
 }
 
-export function BookPreview({ bookId, title = "Your Story", pages: initialPages, onOrder, onFavorite }: BookPreviewProps) {
+export function BookPreview({ bookId, title = "Your Story", pages: initialPages, canDownloadPdf: canDownloadPdfProp, onOrder, onFavorite }: BookPreviewProps) {
   const [page, setPage] = useState(0);
   const [format, setFormat] = useState<FormatType>("hardcover");
   const [editingPage, setEditingPage] = useState<number | null>(null);
@@ -26,7 +28,42 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
   const [regenerating, setRegenerating] = useState<number | null>(null);
   const [pages, setPages] = useState<BookPage[]>(initialPages || []);
   const [ordering, setOrdering] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [canDownloadPdf, setCanDownloadPdf] = useState(Boolean(canDownloadPdfProp));
+  const [entitlementLoaded, setEntitlementLoaded] = useState(canDownloadPdfProp !== undefined);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (canDownloadPdfProp !== undefined) {
+      setCanDownloadPdf(canDownloadPdfProp);
+      setEntitlementLoaded(true);
+      return;
+    }
+    if (!bookId) {
+      setCanDownloadPdf(false);
+      setEntitlementLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/api/books/${bookId}`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((book) => {
+        if (cancelled) return;
+        setCanDownloadPdf(Boolean(book?.canDownloadPdf));
+        setEntitlementLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCanDownloadPdf(false);
+          setEntitlementLoaded(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bookId, canDownloadPdfProp]);
 
   const currentPages = pages.length > 0 ? pages : [
     { text: "Your story is being created...", image: "" }
@@ -80,7 +117,7 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
     setRegenerating(null);
   };
 
-  const handleOrder = async () => {
+  const startCheckout = async (checkoutFormat: FormatType) => {
     if (!bookId) return;
     setOrdering(true);
 
@@ -88,7 +125,7 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
       const res = await fetch("/api/checkout/create-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookId, format }),
+        body: JSON.stringify({ bookId, format: checkoutFormat }),
         credentials: "include",
       });
       const data = await res.json();
@@ -97,10 +134,27 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
         window.location.href = data.url;
         return;
       }
-      onOrder?.(format);
+      onOrder?.(checkoutFormat);
     } catch (err: any) {
       toast({ title: "Checkout failed", description: err.message, variant: "destructive" });
       setOrdering(false);
+    }
+  };
+
+  const handleOrder = async () => {
+    await startCheckout(format);
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!bookId) return;
+    setDownloading(true);
+    try {
+      await downloadBookPdf(bookId);
+      toast({ title: "PDF download started" });
+    } catch (err: any) {
+      toast({ title: "Download failed", description: err.message, variant: "destructive" });
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -214,6 +268,49 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
           </Button>
         </div>
       </div>
+
+      {bookId && entitlementLoaded && (
+        <div className="mt-10 bg-white p-6 rounded-2xl shadow-lg border border-border" data-testid="card-pdf-download">
+          {canDownloadPdf ? (
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 className="font-bold text-xl">Your digital keepsake is ready</h3>
+                <p className="text-sm text-muted-foreground mt-1">Download a PDF of this book to keep or share with family.</p>
+              </div>
+              <Button
+                size="lg"
+                className="rounded-full px-8 font-bold"
+                onClick={handleDownloadPdf}
+                disabled={downloading}
+                data-testid="button-download-pdf"
+              >
+                {downloading ? <Loader2 size={18} className="mr-2 animate-spin" /> : <Download size={18} className="mr-2" />}
+                Download PDF
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 className="font-bold text-xl">Download the digital PDF</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Purchase the Digital PDF Keepsake to download this book.
+                </p>
+              </div>
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-full px-8 font-bold"
+                onClick={() => startCheckout("digital")}
+                disabled={ordering}
+                data-testid="button-buy-digital-pdf"
+              >
+                {ordering ? <Loader2 size={18} className="mr-2 animate-spin" /> : <ShoppingCart size={18} className="mr-2" />}
+                Buy Digital PDF
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-12 bg-white p-8 rounded-2xl shadow-lg border border-border">
         <h3 className="font-bold text-xl mb-6">Choose your edition</h3>

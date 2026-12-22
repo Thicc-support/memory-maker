@@ -23,6 +23,12 @@ import {
 import { completeAiUsage, enforceAiQuota, QuotaExceededError } from "./quotas";
 import { loadBookPageImage, persistGeneratedIllustration, presentBook } from "./bookImages";
 import {
+  canDownloadBookPdf,
+  PDF_CHECKOUT_MESSAGE,
+  renderBookPdf,
+  sanitizePdfFilename,
+} from "./pdfExport";
+import {
   estimateTotalPages,
   kickGenerationWorker,
   publicGenerationJob,
@@ -176,8 +182,41 @@ export async function registerRoutes(
       if (!book || book.userId !== req.user!.id) {
         return res.status(404).json({ message: "Book not found" });
       }
-      res.json(presentBook(book));
+      const entitled = await canDownloadBookPdf(req.user!.id, book.id);
+      res.json({
+        ...presentBook(book),
+        canDownloadPdf: entitled,
+        hasPaidDigitalOrder: entitled,
+      });
     } catch (err) { next(err); }
+  });
+
+  app.get("/api/books/:id/pdf", requireAuth, async (req: Request, res: Response) => {
+    const bookId = routeParam(req, "id");
+    try {
+      const book = await storage.getBook(bookId);
+      if (!book || book.userId !== req.user!.id) {
+        return res.status(404).json({ message: "Book not found" });
+      }
+
+      const entitled = await canDownloadBookPdf(req.user!.id, book.id);
+      if (!entitled) {
+        return res.status(403).json({ message: PDF_CHECKOUT_MESSAGE });
+      }
+
+      const pdf = await renderBookPdf(book);
+      const filename = sanitizePdfFilename(book.title, book.id);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(pdf);
+    } catch {
+      console.error("PDF export failed", { bookId });
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Could not generate the PDF. Please try again." });
+      }
+    }
   });
 
   app.get("/api/books/:id/pages/:pageIndex/image", requireAuth, async (req: Request, res: Response, next: NextFunction) => {

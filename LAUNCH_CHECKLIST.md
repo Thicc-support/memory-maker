@@ -61,6 +61,7 @@ Later print fulfillment:
 - Confirm image generation works with real AI keys.
 - Confirm Stripe checkout redirects successfully.
 - Confirm the success page shows order status as `paid`.
+- Confirm a paid digital order can download `GET /api/books/:id/pdf` and that unpaid owners cannot.
 - Confirm print orders keep shipping address.
 - Keep Lulu/manual print fulfillment in sandbox until PDF generation and manual review are tested.
 

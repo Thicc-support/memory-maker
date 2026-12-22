@@ -23,6 +23,7 @@ export interface IStorage {
   getOrdersByUser(userId: string): Promise<Order[]>;
   getOrder(id: string): Promise<Order | undefined>;
   getOrderByStripeSession(sessionId: string): Promise<Order | undefined>;
+  hasPaidDigitalOrder(userId: string, bookId: string): Promise<boolean>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrder(id: string, data: Partial<InsertOrder>): Promise<Order | undefined>;
 
@@ -138,6 +139,20 @@ export class DatabaseStorage implements IStorage {
   async getOrderByStripeSession(sessionId: string): Promise<Order | undefined> {
     const [order] = await db.select().from(orders).where(eq(orders.stripeSessionId, sessionId));
     return order;
+  }
+
+  async hasPaidDigitalOrder(userId: string, bookId: string): Promise<boolean> {
+    const [order] = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(
+        eq(orders.userId, userId),
+        eq(orders.bookId, bookId),
+        eq(orders.status, "paid"),
+        eq(orders.format, "digital"),
+      ))
+      .limit(1);
+    return Boolean(order);
   }
 
   async createOrder(order: InsertOrder): Promise<Order> {

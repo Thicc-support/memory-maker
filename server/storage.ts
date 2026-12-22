@@ -32,6 +32,7 @@ export interface IStorage {
   getFavorite(userId: string, bookId: string): Promise<Favorite | undefined>;
 
   createUpload(upload: InsertUpload): Promise<Upload>;
+  getUpload(id: string): Promise<Upload | undefined>;
   getUploadsByUser(userId: string): Promise<Upload[]>;
 
   getStoryProfilesByUser(userId: string): Promise<StoryProfile[]>;
@@ -162,6 +163,11 @@ export class DatabaseStorage implements IStorage {
   async createUpload(upload: InsertUpload): Promise<Upload> {
     const [created] = await db.insert(uploads).values(upload).returning();
     return created;
+  }
+
+  async getUpload(id: string): Promise<Upload | undefined> {
+    const [upload] = await db.select().from(uploads).where(eq(uploads.id, id));
+    return upload;
   }
 
   async getUploadsByUser(userId: string): Promise<Upload[]> {

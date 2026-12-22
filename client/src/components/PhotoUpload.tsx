@@ -10,6 +10,7 @@ interface PhotoUploadProps {
 export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadProps) {
   const [files, setFiles] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -17,6 +18,7 @@ export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadP
     if (!selectedFiles || selectedFiles.length === 0) return;
 
     setUploading(true);
+    setError(null);
     const formData = new FormData();
     for (let i = 0; i < selectedFiles.length; i++) {
       formData.append("photos", selectedFiles[i]);
@@ -35,9 +37,13 @@ export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadP
         const newFiles = [...files, ...urls];
         setFiles(newFiles);
         onPhotosChange?.(newFiles);
+      } else {
+        const data = await res.json().catch(() => null);
+        setError(data?.message || "Upload failed. Please try a JPEG, PNG, WebP, or GIF under 10MB.");
       }
     } catch (err) {
       console.error("Upload failed:", err);
+      setError("Upload failed. Please try again.");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -64,6 +70,7 @@ export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadP
       <div className="mb-2">
         <h4 className="font-bold text-sm">{label}</h4>
         <p className="text-xs text-muted-foreground">{description}</p>
+        {error && <p className="text-xs text-destructive mt-1">{error}</p>}
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">

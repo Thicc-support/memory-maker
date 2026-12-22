@@ -696,7 +696,11 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
 
               {msg.type === "photo-upload" && messages.indexOf(msg) === messages.length - 1 && (
                 <div className="ml-11 mt-3 w-full max-w-md bg-white p-4 rounded-xl border border-border">
-                  <PhotoUpload label="Upload helpful photos" description="People, places, uniforms, pets, trips, homes, or meaningful objects" />
+                  <PhotoUpload
+                    label="Upload helpful photos"
+                    description="People, places, uniforms, pets, trips, homes, or meaningful objects"
+                    onPhotosChange={(urls) => setDraft(prev => ({ ...prev, photos: urls }))}
+                  />
                   <Button size="sm" onClick={() => {
                     addMessage({ id: Date.now().toString(), role: "user", content: "Photos added or skipped" });
                     simulateTyping(steps.startInterview);

@@ -64,7 +64,8 @@ Preferred communication style: Simple, everyday language.
 - `PATCH /api/drafts/:id` — Update draft
 - `DELETE /api/drafts/:id` — Delete draft
 - `GET /api/books` — List user's books
-- `GET /api/books/:id` — Get single book
+- `GET /api/books/:id` — Get single book, including `canDownloadPdf` / `hasPaidDigitalOrder`
+- `GET /api/books/:id/pdf` — Download the digital keepsake PDF for a paid digital order owner
 - `POST /api/books` — Create book (auto-tracks customer insights)
 - `PATCH /api/books/:id` — Update book
 - `POST /api/books/:id/regenerate-page` — Regenerate illustration for a page

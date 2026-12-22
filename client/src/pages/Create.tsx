@@ -636,6 +636,7 @@ export default function Create() {
               bookId={generatedBook.id}
               title={generatedBook.title}
               pages={generatedBook.pages}
+              canDownloadPdf={Boolean(generatedBook.canDownloadPdf)}
               onFavorite={handleFavorite}
             />
           </motion.div>

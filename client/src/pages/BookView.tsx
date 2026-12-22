@@ -9,6 +9,7 @@ interface Book {
   id: string;
   title: string;
   pages: Array<{ text: string; image: string }>;
+  canDownloadPdf?: boolean;
 }
 
 export default function BookView() {
@@ -76,6 +77,7 @@ export default function BookView() {
           bookId={book.id}
           title={book.title}
           pages={book.pages}
+          canDownloadPdf={Boolean(book.canDownloadPdf)}
           onFavorite={handleFavorite}
         />
       </div>

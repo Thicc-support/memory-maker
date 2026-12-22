@@ -48,7 +48,9 @@ Preferred communication style: Simple, everyday language.
   - `uploads` — id (UUID), userId (FK), filename, path, mimeType, size, createdAt
   - `story_profiles` — id (UUID), userId (FK), name, relationship, age, personality, appearance, interests, catchphrases, favoriteThemes (text[]), storyHistory (JSONB array of past book summaries), aiNotes, createdAt, updatedAt
   - `customer_insights` — id (UUID), userId (FK, unique), totalSpent, totalBooks, totalOrders, preferredThemes/Styles/Formats (text[]), averageBookLength, recipientAges (text[]), lastPurchaseDate, purchaseFrequency, aiSummary, behaviorLog (JSONB), updatedAt
-- **Migrations**: Use `drizzle-kit push` (`npm run db:push`) to sync schema to database
+  - `ai_usage_events` — durable per-user AI quota and rate-limit records
+  - `generation_jobs` — persistent background book-generation jobs (`queued` | `running` | `completed` | `failed`) with page progress, safe errors, and retry payload
+- **Migrations**: Use `drizzle-kit push` (`npm run db:push`) to sync schema to database. After pulling Batch 2, run `npm run db:push` so `generation_jobs` exists before starting the server.
 
 ### API Routes
 - `POST /api/auth/register` — Create account
@@ -70,7 +72,10 @@ Preferred communication style: Simple, everyday language.
 - `POST /api/uploads` — Upload photos (multipart, max 5 files)
 - `POST /api/generate/story` — Generate story pages from draft data
 - `POST /api/generate/illustration` — Generate single illustration
-- `POST /api/generate/book` — Generate full book (story + illustrations), accepts profileId for AI memory
+- `POST /api/generate/book` — Queue background book generation and return `202` with `{ jobId, status, totalPages, completedPages }`
+- `GET /api/generation-jobs/:id` — Poll generation progress for the signed-in owner
+- `POST /api/generation-jobs/:id/retry` — Retry a failed generation job for the signed-in owner
+- `GET /api/books/:id/pages/:pageIndex/image` — Owner-checked generated illustration bytes
 - `GET /api/orders` — List user's orders
 - `POST /api/orders` — Create order (auto-tracks customer insights)
 - `GET /api/favorites` — List favorites
@@ -121,6 +126,15 @@ All routes (except auth and webhook) require authentication via `requireAuth` mi
 - `STRIPE_SECRET_KEY` — Stripe API secret key (required for payments)
 - `STRIPE_PUBLISHABLE_KEY` — Stripe publishable key (frontend, not currently used; Checkout is server-redirected)
 - `STRIPE_WEBHOOK_SECRET` — Stripe webhook signing secret (required; webhook fails closed without it)
+- `OBJECT_STORAGE_BUCKET` — S3-compatible bucket for generated book illustrations (required in production)
+- `OBJECT_STORAGE_ACCESS_KEY_ID` — Object storage access key (required in production)
+- `OBJECT_STORAGE_SECRET_ACCESS_KEY` — Object storage secret key (required in production)
+- `OBJECT_STORAGE_REGION` — Optional region; defaults to `auto` with a custom endpoint, otherwise `us-east-1`
+- `OBJECT_STORAGE_ENDPOINT` — Optional custom S3-compatible endpoint (R2, B2, MinIO, GCS)
+- `OBJECT_STORAGE_PUBLIC_BASE_URL` — Optional public base URL; private owner-checked serving is preferred
+- `GENERATION_CONCURRENCY` — Optional illustration concurrency (default `2`)
+
+The same object storage adapter can later back SPEC-04 one-time character reference images by storing them under a dedicated prefix and attaching a bucket TTL lifecycle rule. This Batch 2 change does not alter the existing upload routes.
 
 ### Key NPM Dependencies
 - **Frontend**: React, Wouter, TanStack React Query, Framer Motion, shadcn/ui (Radix UI), Tailwind CSS, embla-carousel-react, react-day-picker, recharts, vaul (drawer)

@@ -221,6 +221,60 @@ export const insertCustomerInsightsSchema = createInsertSchema(customerInsights)
 export type InsertCustomerInsights = z.infer<typeof insertCustomerInsightsSchema>;
 export type CustomerInsights = typeof customerInsights.$inferSelect;
 
+export type GenerationJobStatus = "queued" | "running" | "completed" | "failed";
+
+export type GenerationPageStatus = {
+  pageNumber: number;
+  status: "pending" | "running" | "completed" | "failed";
+  error: string | null;
+};
+
+export type GenerationStoryPayload = {
+  draftId?: string | null;
+  selectedStyle?: string;
+  profileId?: string | null;
+  title?: string;
+  recipientName?: string;
+  recipientAge?: string;
+  theme?: string;
+  subject?: string;
+  bookType?: string;
+  bookLength?: string;
+  interviewAnswers?: Record<string, string>;
+  messages?: unknown[];
+  usageEventId?: string;
+};
+
+// Persistent book-generation jobs coordinated in Postgres across Autoscale instances.
+// After changing this schema, run `npm run db:push`.
+export const generationJobs = pgTable("generation_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  bookId: varchar("book_id").references(() => books.id),
+  status: text("status").notNull().default("queued"),
+  totalPages: integer("total_pages").notNull().default(0),
+  completedPages: integer("completed_pages").notNull().default(0),
+  failedPages: integer("failed_pages").notNull().default(0),
+  pageStatuses: jsonb("page_statuses").$type<GenerationPageStatus[]>().default([]),
+  error: text("error"),
+  storyPayload: jsonb("story_payload").$type<GenerationStoryPayload>().notNull(),
+  workerId: text("worker_id"),
+  heartbeatAt: timestamp("heartbeat_at"),
+  startedAt: timestamp("started_at"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertGenerationJobSchema = createInsertSchema(generationJobs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertGenerationJob = z.infer<typeof insertGenerationJobSchema>;
+export type GenerationJob = typeof generationJobs.$inferSelect;
+
 // Durable AI usage records for per-user quotas and rate limits across Autoscale instances.
 export const aiUsageEvents = pgTable("ai_usage_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

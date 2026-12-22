@@ -87,7 +87,7 @@ interface StoryInput {
   };
 }
 
-function pageCountForLength(bookLength?: string, recipientAge?: string): number {
+export function pageCountForLength(bookLength?: string, recipientAge?: string): number {
   const length = (bookLength || "").toLowerCase();
   const age = (recipientAge || "").toLowerCase();
   if (length.includes("epic") || length.includes("premium") || age.includes("8-12") || age.includes("13")) return 24;
@@ -223,8 +223,32 @@ async function generateOpenAIStory(prompt: string): Promise<string> {
   return response.choices[0]?.message?.content || "[]";
 }
 
+const MOCK_PNG_DATA_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+const mockFailedPagesOnce = new Set<string>();
+
+function isAiMockEnabled(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.AI_MOCK === "1";
+}
+
+async function maybeMockDelay(envName: string): Promise<void> {
+  const delayMs = Number.parseInt(process.env[envName] || "0", 10);
+  if (Number.isFinite(delayMs) && delayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
 export async function generateStory(input: StoryInput): Promise<Array<{ text: string; pageNumber: number }>> {
   const pageCount = pageCountForLength(input.bookLength, input.recipientAge);
+  if (isAiMockEnabled()) {
+    await maybeMockDelay("AI_MOCK_STORY_DELAY_MS");
+    return Array.from({ length: pageCount }, (_, index) => ({
+      text: `Mock page ${index + 1} for ${input.recipientName || "the reader"}.`,
+      pageNumber: index + 1,
+    }));
+  }
+
   const prompt = buildStoryPrompt(input);
   const content = getStoryProvider() === "anthropic"
     ? await generateAnthropicStory(prompt)
@@ -355,6 +379,26 @@ export async function generateIllustration(
   pageNumber: number,
   totalPages: number
 ): Promise<string> {
+  if (isAiMockEnabled()) {
+    await maybeMockDelay("AI_MOCK_ILLUSTRATION_DELAY_MS");
+    const failPages = (process.env.AI_MOCK_FAIL_PAGES || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (failPages.includes(String(pageNumber))) {
+      const failKey = String(pageNumber);
+      if (process.env.AI_MOCK_FAIL_ONCE === "1") {
+        if (!mockFailedPagesOnce.has(failKey)) {
+          mockFailedPagesOnce.add(failKey);
+          throw new Error("Mock illustration failure");
+        }
+      } else {
+        throw new Error("Mock illustration failure");
+      }
+    }
+    return MOCK_PNG_DATA_URL;
+  }
+
   const prompt = buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages);
 
   const imageProvider = getImageProvider();

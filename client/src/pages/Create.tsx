@@ -55,6 +55,10 @@ export default function Create() {
   const [generationError, setGenerationError] = useState<string | null>(null);
   const [generatedBook, setGeneratedBook] = useState<any>(null);
   const [generationProgress, setGenerationProgress] = useState(0);
+  const [generationJobId, setGenerationJobId] = useState<string | null>(null);
+  const [completedPages, setCompletedPages] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const pollTimerRef = useRef<number | null>(null);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [selectedProfile, setSelectedProfile] = useState<any>(null);
   const [availableProfiles, setAvailableProfiles] = useState<any[]>([]);
@@ -189,17 +193,73 @@ export default function Create() {
     return () => clearTimeout(timer);
   }, [draftData, user, selectedStyle, selectedCoverOption, step]);
 
+  const stopPolling = () => {
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => stopPolling();
+  }, []);
+
+  const applyJobProgress = (job: { completedPages?: number; totalPages?: number }) => {
+    const done = job.completedPages || 0;
+    const total = job.totalPages || 0;
+    setCompletedPages(done);
+    setTotalPages(total);
+    setGenerationProgress(total > 0 ? Math.round((done / total) * 100) : 0);
+  };
+
+  const finishGeneratedBook = async (bookId: string) => {
+    const bookRes = await fetch(`/api/books/${bookId}`, { credentials: "include" });
+    if (!bookRes.ok) {
+      throw new Error("The book finished generating, but it could not be loaded.");
+    }
+    const book = await bookRes.json();
+    setGeneratedBook(book);
+    setGenerationProgress(100);
+    setTimeout(() => setStep("preview"), 500);
+  };
+
+  const pollGenerationJob = async (jobId: string) => {
+    const res = await fetch(`/api/generation-jobs/${jobId}`, { credentials: "include" });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ message: "Could not check generation progress" }));
+      throw new Error(err.message || "Could not check generation progress");
+    }
+
+    const job = await res.json();
+    applyJobProgress(job);
+
+    if (job.status === "completed" && job.bookId) {
+      stopPolling();
+      await finishGeneratedBook(job.bookId);
+      return;
+    }
+
+    if (job.status === "failed") {
+      stopPolling();
+      setGenerationError(job.error || "Something went wrong during generation");
+      return;
+    }
+
+    pollTimerRef.current = window.setTimeout(() => {
+      pollGenerationJob(jobId).catch((err: any) => {
+        setGenerationError(err.message || "Something went wrong during generation");
+      });
+    }, 1000);
+  };
+
   const handleGenerateBook = async () => {
+    stopPolling();
     setStep("generating");
     setGenerationError(null);
     setGenerationProgress(0);
-
-    const progressInterval = setInterval(() => {
-      setGenerationProgress(prev => {
-        if (prev >= 90) return 90;
-        return prev + Math.random() * 8;
-      });
-    }, 3000);
+    setCompletedPages(0);
+    setTotalPages(0);
+    setGenerationJobId(null);
 
     try {
       const res = await fetch("/api/generate/book", {
@@ -232,21 +292,44 @@ export default function Create() {
         credentials: "include",
       });
 
-      clearInterval(progressInterval);
-
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.message || "Generation failed");
       }
 
-      const book = await res.json();
-      setGeneratedBook(book);
-      setGenerationProgress(100);
-      setTimeout(() => setStep("preview"), 500);
+      const job = await res.json();
+      setGenerationJobId(job.jobId);
+      applyJobProgress(job);
+      await pollGenerationJob(job.jobId);
     } catch (err: any) {
-      clearInterval(progressInterval);
+      stopPolling();
       setGenerationError(err.message || "Something went wrong during generation");
       setGenerationProgress(0);
+    }
+  };
+
+  const handleRetryGeneration = async () => {
+    if (!generationJobId) {
+      await handleGenerateBook();
+      return;
+    }
+
+    stopPolling();
+    setGenerationError(null);
+    try {
+      const res = await fetch(`/api/generation-jobs/${generationJobId}/retry`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Retry failed" }));
+        throw new Error(err.message || "Retry failed");
+      }
+      const job = await res.json();
+      applyJobProgress(job);
+      await pollGenerationJob(generationJobId);
+    } catch (err: any) {
+      setGenerationError(err.message || "Something went wrong during generation");
     }
   };
 
@@ -510,7 +593,7 @@ export default function Create() {
                   <Button variant="outline" onClick={() => setStep("style")} data-testid="button-back-to-style">
                     Go Back
                   </Button>
-                  <Button onClick={handleGenerateBook} data-testid="button-retry-generation">
+                  <Button onClick={handleRetryGeneration} data-testid="button-retry-generation">
                     Try Again
                   </Button>
                 </div>
@@ -527,6 +610,11 @@ export default function Create() {
                 <h2 className="font-heading text-2xl font-bold mb-2" data-testid="text-generating">Weaving your tale...</h2>
                 <p className="text-muted-foreground max-w-md mb-4">
                   Our AI is writing the story and creating custom illustrations for each page. This may take a minute or two.
+                </p>
+                <p className="text-sm text-muted-foreground mb-4" data-testid="text-generation-progress">
+                  {totalPages > 0
+                    ? `${completedPages} of ${totalPages} pages illustrated`
+                    : "Starting your book..."}
                 </p>
                 <div className="w-64 h-2 bg-slate-200 rounded-full overflow-hidden">
                   <div

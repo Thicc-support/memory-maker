@@ -66,8 +66,11 @@ function getOrigin(req: Request): string {
   return `${proto}://${host}`;
 }
 
-function shippingAddressFromSession(session: Stripe.Checkout.Session) {
-  const details = (session as any).shipping_details;
+export function shippingAddressFromSession(session: Stripe.Checkout.Session) {
+  // Stripe Node SDK v22 / current Checkout Session objects expose shipping
+  // under collected_information.shipping_details, not session.shipping_details.
+  const details = session.collected_information?.shipping_details
+    ?? (session as { shipping_details?: { name?: string | null; address?: Stripe.Address | null } | null }).shipping_details;
   if (!details?.address) return null;
   return {
     name: details.name || "",

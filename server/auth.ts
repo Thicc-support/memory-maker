@@ -39,8 +39,35 @@ declare global {
   }
 }
 
+const DEV_SESSION_SECRET = "taleweaver-session-secret-dev";
+
+export function getSessionSecret(env: NodeJS.ProcessEnv = process.env): string {
+  const secret = env.SESSION_SECRET?.trim();
+  if (env.NODE_ENV === "production") {
+    if (!secret) {
+      throw new Error("SESSION_SECRET must be set when NODE_ENV is production");
+    }
+    return secret;
+  }
+  return secret || DEV_SESSION_SECRET;
+}
+
+export function getSessionCookieOptions(env: NodeJS.ProcessEnv = process.env) {
+  const isProduction = env.NODE_ENV === "production";
+  return {
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: isProduction,
+  };
+}
+
 export function setupAuth(app: Express) {
   const PgStore = connectPgSimple(session);
+
+  // Replit Autoscale terminates HTTPS at the proxy; trust the first hop so
+  // secure cookies and req.secure reflect the original client connection.
+  app.set("trust proxy", 1);
 
   app.use(
     session({
@@ -48,14 +75,11 @@ export function setupAuth(app: Express) {
         pool,
         createTableIfMissing: true,
       }),
-      secret: process.env.SESSION_SECRET || "taleweaver-session-secret-dev",
+      secret: getSessionSecret(),
       resave: false,
       saveUninitialized: false,
-      cookie: {
-        maxAge: 30 * 24 * 60 * 60 * 1000,
-        httpOnly: true,
-        secure: false,
-      },
+      proxy: true,
+      cookie: getSessionCookieOptions(),
     })
   );
 
@@ -107,9 +131,6 @@ export function setupAuth(app: Express) {
 
       await storage.updateUser(user.id, { verificationToken });
 
-      console.log(`[Email Verification] Token for ${email}: ${verificationToken}`);
-      console.log(`[Email Verification] Verify URL: /api/auth/verify-email?token=${verificationToken}`);
-
       req.login(user, (err) => {
         if (err) return next(err);
         const { password: _, ...safeUser } = user;
@@ -156,8 +177,6 @@ export function setupAuth(app: Express) {
 
       const verificationToken = randomBytes(32).toString("hex");
       await storage.updateUser(user.id, { verificationToken });
-
-      console.log(`[Email Verification] Resent token for ${user.email}: ${verificationToken}`);
 
       res.json({ message: "Verification email sent" });
     } catch (err) {

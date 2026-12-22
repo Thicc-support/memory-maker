@@ -27,8 +27,9 @@ export interface IStorage {
   updateOrder(id: string, data: Partial<InsertOrder>): Promise<Order | undefined>;
 
   getFavoritesByUser(userId: string): Promise<Favorite[]>;
+  getFavoriteById(id: string): Promise<Favorite | undefined>;
   createFavorite(favorite: InsertFavorite): Promise<Favorite>;
-  deleteFavorite(id: string): Promise<void>;
+  deleteFavorite(id: string, userId: string): Promise<boolean>;
   getFavorite(userId: string, bookId: string): Promise<Favorite | undefined>;
 
   createUpload(upload: InsertUpload): Promise<Upload>;
@@ -149,13 +150,22 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(favorites).where(eq(favorites.userId, userId));
   }
 
+  async getFavoriteById(id: string): Promise<Favorite | undefined> {
+    const [fav] = await db.select().from(favorites).where(eq(favorites.id, id));
+    return fav;
+  }
+
   async createFavorite(favorite: InsertFavorite): Promise<Favorite> {
     const [created] = await db.insert(favorites).values(favorite).returning();
     return created;
   }
 
-  async deleteFavorite(id: string): Promise<void> {
-    await db.delete(favorites).where(eq(favorites.id, id));
+  async deleteFavorite(id: string, userId: string): Promise<boolean> {
+    const deleted = await db
+      .delete(favorites)
+      .where(and(eq(favorites.id, id), eq(favorites.userId, userId)))
+      .returning();
+    return deleted.length > 0;
   }
 
   async getFavorite(userId: string, bookId: string): Promise<Favorite | undefined> {

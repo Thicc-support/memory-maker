@@ -220,3 +220,23 @@ export const insertCustomerInsightsSchema = createInsertSchema(customerInsights)
 
 export type InsertCustomerInsights = z.infer<typeof insertCustomerInsightsSchema>;
 export type CustomerInsights = typeof customerInsights.$inferSelect;
+
+// Durable AI usage records for per-user quotas and rate limits across Autoscale instances.
+export const aiUsageEvents = pgTable("ai_usage_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  kind: text("kind").notNull(),
+  route: text("route").notNull(),
+  provider: text("provider"),
+  status: text("status").notNull(),
+  durationMs: integer("duration_ms"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertAiUsageEventSchema = createInsertSchema(aiUsageEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAiUsageEvent = z.infer<typeof insertAiUsageEventSchema>;
+export type AiUsageEvent = typeof aiUsageEvents.$inferSelect;

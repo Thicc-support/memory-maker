@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import type { Upload } from "@shared/schema";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
@@ -7,6 +8,13 @@ import { randomBytes } from "crypto";
 export const UPLOAD_DIR = path.join(process.cwd(), "uploads");
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const MAX_UPLOAD_FILES = 5;
+export const DEFAULT_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
+export const UPLOAD_CLEANUP_BATCH_SIZE = 25;
+
+// Blob IO is isolated here so production can swap local disk for shared object
+// storage without changing auth, ownership, consume, or TTL claim logic.
+// Local disk cannot support multi-instance Autoscale: the instance that accepts
+// an upload may not be the instance that later serves or deletes it.
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -154,6 +162,78 @@ export async function validateUploadedImage(file: Express.Multer.File): Promise<
   } finally {
     await handle.close();
   }
+}
+
+export function getUploadTtlMs(): number {
+  const parsed = Number(process.env.UPLOAD_TTL_MS);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_UPLOAD_TTL_MS;
+}
+
+export async function deleteReferenceImageBlob(storedPath: string): Promise<void> {
+  await unlinkUploadedFile(storedPath);
+}
+
+type UploadStore = {
+  getUpload(id: string): Promise<Upload | undefined>;
+  claimUpload(id: string, userId?: string): Promise<Upload | undefined>;
+  claimExpiredUpload(id: string, cutoff: Date): Promise<Upload | undefined>;
+  getUploadsCreatedBefore(cutoff: Date, limit: number): Promise<Upload[]>;
+};
+
+export async function deleteClaimedUpload(
+  store: UploadStore,
+  uploadId: string,
+  userId?: string,
+): Promise<Upload | undefined> {
+  const claimed = await store.claimUpload(uploadId, userId);
+  if (!claimed) {
+    return undefined;
+  }
+  await deleteReferenceImageBlob(claimed.path);
+  return claimed;
+}
+
+export async function consumeReferenceImage(
+  store: UploadStore,
+  uploadId: string,
+  userId: string,
+): Promise<Upload | undefined> {
+  return deleteClaimedUpload(store, uploadId, userId);
+}
+
+export async function consumeReferenceImages(
+  store: UploadStore,
+  uploadIds: string[],
+  userId: string,
+): Promise<Upload[]> {
+  const consumed: Upload[] = [];
+  for (const uploadId of uploadIds) {
+    const claimed = await consumeReferenceImage(store, uploadId, userId);
+    if (claimed) {
+      consumed.push(claimed);
+    }
+  }
+  return consumed;
+}
+
+export async function cleanupExpiredUploads(
+  store: UploadStore,
+  now = new Date(),
+): Promise<number> {
+  const cutoff = new Date(now.getTime() - getUploadTtlMs());
+  const expired = await store.getUploadsCreatedBefore(cutoff, UPLOAD_CLEANUP_BATCH_SIZE);
+  let deleted = 0;
+
+  for (const upload of expired) {
+    const claimed = await store.claimExpiredUpload(upload.id, cutoff);
+    if (!claimed) {
+      continue;
+    }
+    await deleteReferenceImageBlob(claimed.path);
+    deleted += 1;
+  }
+
+  return deleted;
 }
 
 export function handlePhotoUpload(req: Request, res: Response, next: NextFunction) {

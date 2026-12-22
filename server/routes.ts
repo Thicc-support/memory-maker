@@ -6,6 +6,8 @@ import { generateStory, generateIllustration } from "./ai";
 import { registerStripeRoutes } from "./stripe";
 import fs from "fs";
 import {
+  cleanupExpiredUploads,
+  consumeReferenceImage,
   handlePhotoUpload,
   isUploadId,
   publicUploadPath,
@@ -181,11 +183,32 @@ export async function registerRoutes(
     } catch (err) { next(err); }
   });
 
+  app.delete("/api/uploads/:id", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const uploadId = routeParam(req, "id");
+      if (!isUploadId(uploadId)) {
+        return res.status(404).json({ message: "Reference image not found" });
+      }
+
+      const existing = await storage.getUpload(uploadId);
+      if (existing && existing.userId !== req.user!.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+
+      await consumeReferenceImage(storage, uploadId, req.user!.id);
+      res.json({ message: "Deleted from our servers" });
+    } catch (err) { next(err); }
+  });
+
   app.post("/api/uploads", requireAuth, handlePhotoUpload, async (req: Request, res: Response, next: NextFunction) => {
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
     const cleanupUploads = () => Promise.all(files.map((file) => unlinkUploadedFile(file.filename)));
 
     try {
+      cleanupExpiredUploads(storage).catch((err) => {
+        console.error("Failed to clean up expired reference images:", err);
+      });
+
       if (files.length === 0) {
         return res.status(400).json({ message: "No files uploaded" });
       }

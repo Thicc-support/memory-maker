@@ -246,7 +246,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     },
     askPhotos: () => {
       addMessage({
-        id: "q-photos", role: "assistant", content: "Almost there! Upload any helpful photos if you have them — the person, family, places, uniforms, travel photos, pets, or meaningful objects. These are references for the storybook, not the whole product.", type: "photo-upload"
+        id: "q-photos", role: "assistant", content: "Almost there! You can upload one-time character reference images if you have them — for example a photo of the person so the illustrations can match their likeness. These images are used only to illustrate the book and are deleted from our servers after use.", type: "photo-upload"
       });
     },
     startInterview: () => {
@@ -697,8 +697,8 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
               {msg.type === "photo-upload" && messages.indexOf(msg) === messages.length - 1 && (
                 <div className="ml-11 mt-3 w-full max-w-md bg-white p-4 rounded-xl border border-border">
                   <PhotoUpload
-                    label="Upload helpful photos"
-                    description="People, places, uniforms, pets, trips, homes, or meaningful objects"
+                    label="Upload character reference images"
+                    description="One-time likeness references for the illustrations. Deleted from our servers after use."
                     onPhotosChange={(urls) => setDraft(prev => ({ ...prev, photos: urls }))}
                   />
                   <Button size="sm" onClick={() => {

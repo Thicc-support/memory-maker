@@ -11,7 +11,7 @@ import { EXAMPLE_BOOKS, OCCASIONS } from "@shared/examples";
 
 export default function Home() {
   const [, setLocation] = useLocation();
-  const featured = EXAMPLE_BOOKS.filter((book) => book.featured).slice(0, 3);
+  const featured = EXAMPLE_BOOKS.filter((book) => book.featured).slice(0, 4);
 
   return (
     <div className="min-h-screen">
@@ -24,7 +24,7 @@ export default function Home() {
           <div className="text-center mb-10">
             <h2 className="font-heading text-4xl font-bold mb-4 text-primary-foreground">Books you can create</h2>
             <p className="text-muted-foreground text-lg max-w-3xl mx-auto">
-              TaleWeaver is not just a photo book. It turns real people and real family moments into storybooks kids can understand and enjoy.
+              TaleWeaver books star Mom, Dad, grandparents, aunts, and uncles, so the children who love them can read about the grown-ups.
             </p>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -41,7 +41,7 @@ export default function Home() {
         <div className="text-center mb-16">
           <h2 className="font-heading text-4xl font-bold mb-4 text-primary-foreground">Example books</h2>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Flip through a finished sample, see the story inputs, and start a book like it.
+            Flip through a sample starring a grown-up, see the story inputs, and start a book like it. The child is the reader.
           </p>
         </div>
 

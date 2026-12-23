@@ -20,7 +20,7 @@ describe("book style config", () => {
       "Animated Movie",
       "Classic Watercolor",
       "Crayon & Pencil",
-      "Anime Adventure",
+      "Hand-Painted Anime",
       "Comic Book Hero",
       "Paper Cutout",
       "Claymation",

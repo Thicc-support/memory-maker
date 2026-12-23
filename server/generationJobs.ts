@@ -271,7 +271,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           recipientName,
           recipientAge: payload.recipientAge || "5",
           theme,
-          subject: payload.subject || recipientName,
+          subject: payload.subject || "the grown-up family member",
           bookType: payload.bookType || "Story Book",
           bookLength: payload.bookLength || "32 pages",
           dedication: payload.dedication,
@@ -363,7 +363,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
         const imageResult = await generateIllustration(
           page.caption || page.text,
           style,
-          recipientName,
+          payload.subject || "the grown-up family member",
           theme,
           pageIndex + 1,
           pages.length,

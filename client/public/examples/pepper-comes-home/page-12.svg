@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800" role="img" aria-label="Pepper Comes Home: A squirrel ran up a tree. Pepper barked once, then looked at Sam as if to say, did you see that?">
-  <rect width="800" height="800" fill="#f7e3c8"/>
-  <circle cx="640" cy="130" r="48" fill="#b5651d"/>
-  <rect y="560" width="800" height="240" fill="#d7b48a"/>
-  <ellipse cx="400" cy="470" rx="90" ry="50" fill="#b5651d"/><circle cx="470" cy="430" r="36" fill="#b5651d"/><circle cx="484" cy="424" r="5" fill="#5c3b24"/><path d="M320 470 Q280 430 300 400" stroke="#b5651d" stroke-width="14" fill="none"/>
-  <text x="400" y="48" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#5c3b24">Placeholder illustration</text>
-</svg>

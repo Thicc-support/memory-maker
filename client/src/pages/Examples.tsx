@@ -26,7 +26,7 @@ export default function Examples() {
       <div className="container mx-auto px-6 py-16">
         <h1 className="font-heading text-4xl font-bold mb-3">Example books</h1>
         <p className="text-muted-foreground max-w-2xl mb-10">
-          Open a sample, flip through every page, and start a book like it. Sample characters are fictional.
+          Open a sample starring a grown-up, flip through every page, and start a book like it. The child is the reader. Sample characters are fictional.
         </p>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {books.map((book) => (

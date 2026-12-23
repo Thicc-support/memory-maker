@@ -95,7 +95,7 @@ describe("booklet PDF rendering", () => {
       { type: "front-matter" as const, frontMatterKind: "dedication" as const, text: "For Mia", image: "" },
       { type: "front-matter" as const, frontMatterKind: "belongs" as const, text: "This book belongs to Mia.", image: "" },
       ...Array.from({ length: 16 }, (_, index) => ({ type: "story" as const, text: `Story ${index + 1}`, image: "" })),
-      ...Array.from({ length: 4 }, () => ({ type: "action" as const, text: "Woohoo!", caption: "Woohoo!", image: "" })),
+      ...Array.from({ length: 4 }, () => ({ type: "action" as const, text: "Best day ever!", caption: "Best day ever!", image: "" })),
       { type: "end" as const, text: "The End", image: "" },
     ];
     const booklet = await renderBookletPdf({

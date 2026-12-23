@@ -92,9 +92,7 @@ export default function Create() {
             setSelectedProfile(profile);
             setDraftData((prev: any) => ({
               ...prev,
-              recipientName: profile.name,
-              recipientAge: profile.age || "",
-              subject: profile.name,
+              subject: profile.relationship || profile.name,
             }));
           }
         })
@@ -361,19 +359,19 @@ export default function Create() {
     {
       id: "storybook-portrait",
       title: "Storybook Portrait",
-      description: `${draftData.coverSubject || draftData.recipientName || "The main character"} in a ${draftData.coverMood || "warm and magical"} scene, with the title large and clear.`,
+      description: `${draftData.coverSubject || draftData.subject || "The grown-up star"} in a ${draftData.coverMood || "warm and magical"} scene, with the title large and clear.`,
       bg: "from-amber-100 via-orange-50 to-pink-100",
     },
     {
       id: "memory-scene",
       title: "Memory Scene",
       description: `A full illustrated moment set in ${draftData.coverSetting || "a meaningful place"}, designed to feel like a real family keepsake.`,
-      bg: "from-emerald-100 via-teal-50 to-sky-100",
+      bg: "from-emerald-100 via-teal-50 to-cyan-100",
     },
     {
       id: "magical-adventure",
       title: "Magical Adventure",
-      description: `A more imaginative cover with glowing details, soft storybook texture, and ${draftData.recipientName || "the child"} as the hero.`,
+      description: `A more imaginative cover with glowing details, soft storybook texture, and ${draftData.subject || "the grown-up"} as the star.`,
       bg: "from-indigo-100 via-purple-50 to-fuchsia-100",
     },
   ];
@@ -479,9 +477,9 @@ export default function Create() {
 
             {availableProfiles.length > 0 && (
               <div className="mb-8 bg-white p-6 rounded-2xl border border-border shadow-sm max-w-2xl mx-auto">
-                <h3 className="font-heading font-bold text-lg mb-2">Create this book for a Story Profile?</h3>
+                <h3 className="font-heading font-bold text-lg mb-2">Star a saved grown-up profile?</h3>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Select a profile so the AI remembers their personality and continues their story.
+                  Select the adult this book is about so the AI remembers their personality. The child remains the reader.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -500,9 +498,7 @@ export default function Create() {
                       onClick={() => {
                         setSelectedProfileId(p.id);
                         setSelectedProfile(p);
-                        if (!draftData.recipientName) {
-                          setDraftData((prev: any) => ({ ...prev, recipientName: p.name, subject: p.name }));
-                        }
+                        setDraftData((prev: any) => ({ ...prev, subject: p.relationship || p.name }));
                       }}
                       className={cn(
                         "px-4 py-2 rounded-full border text-sm font-medium transition-all",

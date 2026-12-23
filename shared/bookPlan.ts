@@ -59,6 +59,10 @@ export function dedicationFromInterview(interviewAnswers?: Record<string, string
   return match?.[1]?.trim() || "";
 }
 
+export function defaultDedication(readerName?: string | null, subject?: string | null): string {
+  return `For ${readerName || "you"}, so you can read about ${subject || "the grown-up in this story"}.`;
+}
+
 export function pageNeedsIllustration(page: { type?: string | null }): boolean {
   const type = page.type || "story";
   return type === "story" || type === "action";

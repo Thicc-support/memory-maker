@@ -14,7 +14,7 @@ export function Footer() {
               <span className="font-heading text-xl font-bold text-primary-foreground">TaleWeaver</span>
             </div>
             <p className="text-sm text-muted-foreground max-w-sm">
-              Custom AI-illustrated children's books crafted from your family's stories and memories.
+              Custom illustrated books starring the grown-ups in your family, written for the children who read them.
             </p>
             <a
               href="mailto:support@taleweaver.com"

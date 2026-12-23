@@ -658,7 +658,7 @@ export async function registerRoutes(
           recipientName: draftData.recipientName || "the reader",
           recipientAge: draftData.recipientAge || "5",
           theme: draftData.theme || "Adventure",
-          subject: draftData.subject || draftData.recipientName || "a brave child",
+          subject: draftData.subject || "the grown-up family member",
           bookType: draftData.bookType || "Story Book",
           bookLength: draftData.bookLength || "32 pages",
           dedication: draftData.interviewAnswers?.dedication,
@@ -678,7 +678,7 @@ export async function registerRoutes(
     try {
       const body = parseBody(generateIllustrationSchema, req.body, res);
       if (!body) return;
-      const { pageText, style, recipientName, theme, pageNumber, totalPages } = body;
+      const { pageText, style, recipientName, subject, theme, pageNumber, totalPages } = body;
 
       const imageUrl = await runWithAiQuota(
         req,
@@ -690,7 +690,7 @@ export async function registerRoutes(
         () => generateIllustration(
           pageText,
           style || "animated-movie",
-          recipientName || "the character",
+          subject || recipientName || "the grown-up family member",
           theme || "Adventure",
           pageNumber || 1,
           totalPages || 8
@@ -761,7 +761,7 @@ export async function registerRoutes(
             recipientName: draftData.recipientName || "the reader",
             recipientAge: draftData.recipientAge || "5",
             theme: draftData.theme || "Adventure",
-            subject: draftData.subject || draftData.recipientName || "a brave child",
+            subject: draftData.subject || "the grown-up family member",
             bookType: draftData.bookType || "Story Book",
             bookLength: draftData.bookLength || "32 pages",
             dedication: draftData.interviewAnswers?.dedication,
@@ -840,6 +840,7 @@ export async function registerRoutes(
       }
 
       const text = newText || pages[pageIndex].text;
+      const draft = book.draftId ? await storage.getDraft(book.draftId) : undefined;
       const imageUrl = await runWithAiQuota(
         req,
         res,
@@ -850,7 +851,7 @@ export async function registerRoutes(
         () => generateIllustration(
           pages[pageIndex].caption || text,
           book.style || "animated-movie",
-          book.recipientName || "the character",
+          draft?.subject || "the grown-up family member",
           book.theme || "Adventure",
           pageIndex + 1,
           pages.length,

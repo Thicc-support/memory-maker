@@ -193,9 +193,9 @@ describe("PDF helpers", () => {
 
     const exampleImage = await loadPdfPageImage({
       userId: "examples",
-      bookId: "example-dads-sky-day",
+      bookId: "example-my-mom-the-hero",
       pageIndex: 0,
-      image: "/examples/dads-sky-day/page-01.jpg",
+      image: "/examples/my-mom-the-hero/page-01.jpg",
     });
     assert.ok(exampleImage && exampleImage.length > 1000);
   });

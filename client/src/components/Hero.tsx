@@ -15,15 +15,15 @@ export function Hero() {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent text-accent-foreground font-bold text-sm mb-6 border border-white/50 backdrop-blur-sm">
             <Sparkles size={14} />
-            <span>Story-first family keepsake books</span>
+            <span>Illustrated books starring the grown-ups kids love</span>
           </div>
 
           <h1 className="text-5xl md:text-7xl font-bold leading-[1.1] mb-6 text-balance text-primary-foreground">
-            Turn Real Family Stories into <span className="text-primary italic font-serif">Magical</span> Children's Books
+            Turn a real family moment into an illustrated book starring Mom, Dad, or another grown-up
           </h1>
 
           <p className="text-xl text-muted-foreground mb-8 leading-relaxed max-w-xl">
-            Create a personalized book about Dad's career, Grandpa's military service, Aunt Judy's Europe adventure, your family trips, or any real story worth passing down. Upload photos if you have them — the heart of the book is the person and their story.
+            The book is about the adult. The child is the reader. Answer a few guided questions, choose your cast and style, then preview every page before you order.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4">

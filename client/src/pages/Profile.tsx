@@ -402,7 +402,7 @@ export default function Profile() {
             <div className="mb-6 flex justify-between items-center">
               <div>
                 <h2 className="font-heading text-xl font-bold">Family & Character Profiles</h2>
-                <p className="text-sm text-muted-foreground">Create profiles for family members so the AI remembers them across books</p>
+                <p className="text-sm text-muted-foreground">Save the grown-ups who star in your books so the AI remembers them across stories. The child is the reader.</p>
               </div>
               <Button className="rounded-full" onClick={() => { setShowNewProfile(true); setEditingProfile(null); setProfileForm({ name: "", relationship: "", age: "", personality: "", appearance: "", interests: "", catchphrases: "" }); }} data-testid="button-new-profile">
                 <Plus size={16} className="mr-2" /> New Profile

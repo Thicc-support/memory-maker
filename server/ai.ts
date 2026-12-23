@@ -191,14 +191,14 @@ export function buildStoryPromptForTests(input: StoryInput): string {
 export function buildIllustrationPromptForTests(
   pageText: string,
   style: string,
-  recipientName: string,
+  subject: string,
   theme: string,
   pageNumber: number,
   totalPages: number,
   imagePrompt?: string,
   cast: Array<{ name: string; role: string }> = [],
 ): string {
-  return buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages, imagePrompt, cast);
+  return buildIllustrationPrompt(pageText, style, subject, theme, pageNumber, totalPages, imagePrompt, cast);
 }
 
 function buildStoryPrompt(input: StoryInput): string {
@@ -215,7 +215,7 @@ function buildStoryPrompt(input: StoryInput): string {
   let profileSection = "";
   if (input.profileContext) {
     const p = input.profileContext;
-    profileSection = `\n\nCHARACTER PROFILE (use these details to keep the character consistent):
+    profileSection = `\n\nGROWN-UP STAR PROFILE (use these details to keep the adult star consistent. This person is the subject of the book, not the child reader):
 - Name: ${p.name}
 - Relationship to book creator: ${p.relationship}
 ${p.age ? `- Age: ${p.age}` : ""}
@@ -250,7 +250,8 @@ Details:
 - Chosen book title: ${input.title || `Book for ${input.recipientName || "the reader"}`}
 - Recipient age: ${input.recipientAge || "5"}
 - Theme: ${input.theme || "Adventure"}
-- Subject/main character: ${input.subject || input.recipientName || "a brave child"}
+- Subject/main character: ${input.subject || "the grown-up family member"}
+- The child named above is the reader, never the main subject. The book stars the adult.
 - Book type: ${input.bookType || "Story Book"}
 - Product length/tier: ${input.bookLength || "32 pages"}
 - Dedication: ${dedication || "none provided"}
@@ -264,13 +265,14 @@ ${interviewContext || chatContext || "No specific details provided."}
 Instructions:
 - The finished book has exactly ${pageCount} pages: 3 front-matter pages, ${plan.storyPages} story pages, ${plan.actionPages} action pages, and 1 closing page
 - Write exactly ${plan.storyPages} story pages of 2-3 sentences, appropriate for the recipient's age
-- Plan exactly ${plan.actionPages} action pages at natural peaks in the story. Each action page is illustration-only with a 1-4 word caption such as "Woohoo!" or "Splash!"
+- Plan exactly ${plan.actionPages} action pages at natural peaks in the story. Each action page is illustration-only with a 1-4 word caption such as "Best day ever!" or "Splash!"
 - For each action page, give the story page number it should follow, the caption, and an image prompt
 - Make it warm, fun, and personal using the details provided
-- Keep the real person, people, career, service, trip, pet, or family memory at the center of the story
+- Keep the grown-up star, their career, service, trip, or family memory at the center of the story
+- The child reader may appear as the audience, but the adult is always the main character
 - Use uploaded-photo descriptions or photo-related answers only as helpful references for people, places, uniforms, objects, and settings
 - Do not turn the story into a random fantasy unless the customer asked for that tone
-- Include the recipient's name naturally in the story
+- Name the grown-up star throughout the story. The child's name may appear as the reader or audience
 - The story should have a clear beginning, middle, and end
 - Keep language simple and joyful for children
 - Each page should paint a vivid scene that can be illustrated
@@ -278,7 +280,7 @@ Instructions:
 - If previous books exist for this character, naturally reference past adventures and show growth
 
 Return ONLY JSON with this shape:
-{"storyPages":[{"pageNumber":1,"text":"..."}],"actionPages":[{"afterStoryPage":3,"caption":"Woohoo!","imagePrompt":"..."}]}`;
+{"storyPages":[{"pageNumber":1,"text":"..."}],"actionPages":[{"afterStoryPage":3,"caption":"Best day ever!","imagePrompt":"..."}]}`;
 }
 
 const storyPageSchema = z.object({
@@ -398,7 +400,7 @@ function assembleBookPages(
   const dedication = dedicationFromInterview(input.interviewAnswers, input.dedication);
   const pages: PlannedBookPage[] = [
     { type: "front-matter", frontMatterKind: "title", text: input.title || `A book for ${input.recipientName || "you"}` },
-    { type: "front-matter", frontMatterKind: "dedication", text: dedication || `For ${input.recipientName || "you"}, with love.` },
+    { type: "front-matter", frontMatterKind: "dedication", text: dedication || `For ${input.recipientName || "you"}, so you can read about ${input.subject || "the grown-up in this story"}.` },
     { type: "front-matter", frontMatterKind: "belongs", text: `This book belongs to ${input.recipientName || "you"}.` },
   ];
 
@@ -425,9 +427,9 @@ function assembleBookPages(
     const insertAt = storyIndexes[Math.min(storyIndexes.length - 1, Math.floor(storyIndexes.length / 2))] ?? pages.length - 1;
     pages.splice(insertAt + 1, 0, {
       type: "action",
-      text: "Woohoo!",
-      caption: "Woohoo!",
-      imagePrompt: `High-energy moment from the story starring ${input.recipientName || "the hero"}`,
+      text: "Best day ever!",
+      caption: "Best day ever!",
+      imagePrompt: `High-energy moment from the story starring ${input.subject || "the grown-up"}`,
     });
   }
 
@@ -477,7 +479,7 @@ export async function generateStory(input: StoryInput): Promise<PlannedBookPage[
     }));
     const actionPages = Array.from({ length: plan.actionPages }, (_, index) => ({
       afterStoryPage: Math.min(plan.storyPages, (index + 1) * 3),
-      caption: "Woohoo!",
+      caption: "Best day ever!",
       imagePrompt: "A joyful high-energy story moment",
     }));
     return assembleBookPages(input, storyPages, actionPages);
@@ -496,7 +498,7 @@ export async function generateStory(input: StoryInput): Promise<PlannedBookPage[
 function buildIllustrationPrompt(
   pageText: string,
   style: string,
-  recipientName: string,
+  subject: string,
   theme: string,
   pageNumber: number,
   totalPages: number,
@@ -514,7 +516,8 @@ ${imagePrompt ? `Action-page image prompt: "${imagePrompt}"` : ""}
 ${imagePrompt ? "This is a full-bleed action page. Leave the lower fifth of the image visually quieter so a short caption can sit there without covering faces." : ""}
 
 Theme: ${theme}
-Character name: ${recipientName}
+Star of the book: ${subject || "the grown-up family member"}
+The child is the reader, never the main subject. Illustrate the adult as the star.
 ${cast.length ? `Cast in this book, match each attached reference image in order:\n${cast.map((person, index) => `${index + 1}. ${person.name}, role: ${person.role}`).join("\n")}` : ""}
 
 Art style: ${styleDesc}
@@ -528,7 +531,7 @@ Requirements:
 - Keep the same faces, hair, clothing cues, and character design consistent across every page of this book
 - Rich detailed background matching the scene described
 - Create original characters only. Do not copy any existing copyrighted character, artist, studio look, franchise, or trademarked design
-- Avoid horror and weapons${styleKey === "anime-adventure" ? "" : ", and avoid copying any existing animation franchise"}`;
+- Avoid horror and weapons${styleKey === "hand-painted-anime" ? "" : ", and avoid copying any existing animation franchise"}`;
 }
 
 export function buildOpenAIImageRequest(prompt: string): Record<string, unknown> {
@@ -623,7 +626,7 @@ function extractGeminiImage(response: unknown): { mimeType: string; base64: stri
 export async function generateIllustration(
   pageText: string,
   style: string,
-  recipientName: string,
+  subject: string,
   theme: string,
   pageNumber: number,
   totalPages: number,
@@ -657,7 +660,7 @@ export async function generateIllustration(
     return MOCK_PNG_DATA_URL;
   }
 
-  const prompt = buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages, imagePrompt, cast);
+  const prompt = buildIllustrationPrompt(pageText, style, subject, theme, pageNumber, totalPages, imagePrompt, cast);
 
   const imageProvider = getImageProvider();
   if (imageProvider === "google" || imageProvider === "gemini") {

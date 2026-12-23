@@ -19,7 +19,7 @@ export function FAQ() {
         <AccordionItem value="item-1">
           <AccordionTrigger className="text-lg font-bold">What kinds of books can I make?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            You can make books about a real person, couple, pet, family, career, military service, travel adventure, childhood memory, life lesson, or family tradition. The book is story-first: photos help with details, but the heart is the person and memory.
+            TaleWeaver books star the adult family members: Mom, Dad, grandparents, aunts, and uncles. The child is the reader. You can tell a career story, a trip, a life lesson, or a family tradition about that grown-up. Photos help with details, but the heart is the person and memory.
           </AccordionContent>
         </AccordionItem>
 

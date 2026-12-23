@@ -50,13 +50,13 @@ export default function ExampleDetail() {
         <aside className="bg-white rounded-2xl border border-border p-6 h-fit">
           <h1 className="font-heading text-3xl font-bold">{book.title}</h1>
           {book.placeholderArt && <p className="text-sm text-amber-700 mt-2">These illustrations are labeled placeholders until the owner runs the seed script and approves the art.</p>}
-          {!book.placeholderArt && <p className="text-sm text-amber-700 mt-2">These Animated Movie illustrations are review samples. The owner should approve them before they are treated as final public art.</p>}
+          {!book.placeholderArt && <p className="text-sm text-muted-foreground mt-2">Sample {getBookStyle(book.style).name} illustrations for this fictional story.</p>}
           <h2 className="font-bold mt-6 mb-3">Story Inputs</h2>
           <dl className="space-y-2 text-sm">
             <div><dt className="text-muted-foreground">Who it's about</dt><dd>{book.about}</dd></div>
             <div><dt className="text-muted-foreground">Occasion / theme</dt><dd>{book.occasion} · {book.theme}</dd></div>
             <div><dt className="text-muted-foreground">Illustration style</dt><dd>{getBookStyle(selectedStyle || book.style).name}</dd></div>
-            <div><dt className="text-muted-foreground">Age</dt><dd>{book.age}</dd></div>
+            <div><dt className="text-muted-foreground">Reader age</dt><dd>{book.age}</dd></div>
             <div><dt className="text-muted-foreground">Page count</dt><dd>{book.pageCount} pages</dd></div>
             <div><dt className="text-muted-foreground">Summary</dt><dd>{book.summary}</dd></div>
           </dl>

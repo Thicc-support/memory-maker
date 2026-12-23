@@ -31,11 +31,11 @@ export const BOOK_STYLES: BookStyle[] = [
     thumbnail: "/images/styles/crayon-pencil.jpg",
   },
   {
-    key: "anime-adventure",
-    name: "Anime Adventure",
-    description: "Japanese animation-inspired art with clean lines, cel shading, and expressive eyes.",
-    prompt: "Japanese animation-inspired illustration, clean ink lines, cel shading, large expressive eyes, vibrant colors, original character design",
-    thumbnail: "/images/styles/anime-adventure.jpg",
+    key: "hand-painted-anime",
+    name: "Hand-Painted Anime",
+    description: "Whimsical hand-painted 2D animation with clean lines, small natural eyes, and lush painted backgrounds.",
+    prompt: "whimsical hand-painted 2D Japanese animation film look, simple clean linework, small natural eyes, soft flat cel shading, lush gouache-style painted backgrounds, towering sunlit cumulus clouds, rich countryside greens, nostalgic peaceful atmosphere, original character design",
+    thumbnail: "/images/styles/hand-painted-anime.jpg",
   },
   {
     key: "comic-book-hero",
@@ -74,6 +74,7 @@ const LEGACY_STYLE_ALIASES: Record<string, string> = {
   fantasy: "classic-watercolor",
   family: "vintage-storybook",
   watercolor: "classic-watercolor",
+  "anime-adventure": "hand-painted-anime",
 };
 
 const TRADEMARK_PATTERN = /\b(disney|pixar|dreamworks|dream works|illumination|marvel|lucasfilm|ghibli|miyazaki|golden books|little golden|dc comics|warner bros|nickelodeon|cartoon network|studio ghibli)\b/i;

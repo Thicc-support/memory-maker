@@ -57,12 +57,21 @@ describe("example books", () => {
       assert.equal(book.pages.length, book.pageCount);
       assert.ok(book.pages.some((page) => page.type === "action"));
       assert.equal(book.pages.at(-1)?.type, "end");
-      assert.match(book.about, /fictional|Dad|Grandpa|family|dog|Mom|child|Sam|June|Mia|Noah|Lila/i);
-      assert.equal(book.style, "animated-movie");
+      assert.match(book.about, /Mom|Dad|Grandpa|Uncle/i);
+      assert.match(book.subject, /Mom|Dad|Grandpa|Uncle/i);
+      assert.doesNotMatch(`${book.title} ${book.about} ${book.summary} ${book.subject}`, /skydiv|parachute|Biscuit|Super Leo|first day of school/i);
     }
-    const featured = EXAMPLE_BOOKS.find((book) => book.slug === "dads-sky-day");
-    assert.equal(featured?.placeholderArt, false);
-    assert.ok(featured?.pages.some((page) => page.image.endsWith(".jpg")));
+    assert.deepEqual(EXAMPLE_BOOKS.map((book) => book.slug), [
+      "my-mom-the-hero",
+      "grandpas-garden-stories",
+      "moms-and-dads-pine-lake-tradition",
+      "uncle-rays-taco-truck",
+      "my-dad-the-firefighter",
+    ]);
+    const hero = EXAMPLE_BOOKS.find((book) => book.slug === "my-mom-the-hero");
+    assert.equal(hero?.placeholderArt, false);
+    assert.ok(hero?.pages.some((page) => page.image.endsWith(".jpg")));
+    assert.ok(EXAMPLE_BOOKS.some((book) => book.pages.some((page) => page.caption === "Best day ever!")));
   });
 });
 
@@ -304,7 +313,7 @@ describe("share links and reference photo deletion", () => {
         bookLength: "24 pages",
         photos: [`/api/uploads/${saved[0].id}`, `/api/uploads/${created[0].id}`],
         cast: [
-          { uploadId: saved[0].id, name: "Dad", role: "skydiver" },
+          { uploadId: saved[0].id, name: "Dad", role: "teacher" },
           { uploadId: created[0].id, name: "Grandma", role: "grandmother" },
         ],
       }),

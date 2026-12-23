@@ -122,6 +122,7 @@ export const generateIllustrationSchema = z.object({
   pageText: z.string().min(1).max(20000),
   style: z.string().max(100).optional(),
   recipientName: z.string().max(200).optional(),
+  subject: z.string().max(200).optional(),
   theme: z.string().max(200).optional(),
   pageNumber: z.number().int().min(1).optional(),
   totalPages: z.number().int().min(1).max(48).optional(),

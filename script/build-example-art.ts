@@ -3,22 +3,16 @@ import path from "path";
 import { EXAMPLE_BOOKS } from "../shared/examples";
 
 const PALETTES: Record<string, { sky: string; ground: string; accent: string; ink: string }> = {
-  "dads-sky-day": { sky: "#8ec5f0", ground: "#8fbf7a", accent: "#f0a202", ink: "#1f3b57" },
-  "grandpas-life-story": { sky: "#f3e0c4", ground: "#cbb48a", accent: "#c4513a", ink: "#4a3428" },
-  "the-lake-trip": { sky: "#9fd4ef", ground: "#3d8b8b", accent: "#f4d35e", ink: "#16324f" },
-  "pepper-comes-home": { sky: "#f7e3c8", ground: "#d7b48a", accent: "#b5651d", ink: "#5c3b24" },
-  "moms-night-shift": { sky: "#243656", ground: "#d9c7a3", accent: "#f2c14e", ink: "#f7f1e3" },
+  "my-mom-the-hero": { sky: "#f3d7b0", ground: "#d9c7a3", accent: "#c4513a", ink: "#3b2a22" },
+  "grandpas-garden-stories": { sky: "#dcecc8", ground: "#8fbf7a", accent: "#c4513a", ink: "#4a3428" },
+  "moms-and-dads-pine-lake-tradition": { sky: "#c9d7c4", ground: "#3d6b4f", accent: "#f4d35e", ink: "#16324f" },
+  "uncle-rays-taco-truck": { sky: "#f7e3c8", ground: "#d7b48a", accent: "#b5651d", ink: "#5c3b24" },
+  "my-dad-the-firefighter": { sky: "#8ec5f0", ground: "#c4513a", accent: "#f0a202", ink: "#1f3b57" },
 };
 
 function motif(scene: string, accent: string, ink: string): string {
-  if (scene === "title-page" || /plane|airfield|climb|exit/.test(scene)) {
-    return `<ellipse cx="400" cy="250" rx="150" ry="36" fill="#f7f4ee"/><rect x="250" y="236" width="300" height="18" fill="${accent}"/><polygon points="540,245 620,210 620,280" fill="#f7f4ee"/>`;
-  }
-  if (/freefall|altimeter|sky/.test(scene)) {
-    return `<circle cx="400" cy="300" r="28" fill="${ink}"/><rect x="372" y="328" width="56" height="70" rx="16" fill="${accent}"/><line x1="340" y1="350" x2="460" y2="350" stroke="${ink}" stroke-width="10"/>`;
-  }
-  if (/canopy|steer|landing|mia-watches/.test(scene)) {
-    return `<path d="M250 250 Q400 140 550 250" fill="${accent}"/><line x1="270" y1="250" x2="400" y2="360" stroke="${ink}" stroke-width="4"/><line x1="530" y1="250" x2="400" y2="360" stroke="${ink}" stroke-width="4"/><circle cx="400" cy="380" r="22" fill="${ink}"/>`;
+  if (scene === "title-page" || /school|classroom|cubby|teacher|recess/.test(scene)) {
+    return `<rect x="250" y="280" width="300" height="220" fill="#f7f4ee"/><polygon points="240,280 400,180 560,280" fill="${accent}"/><rect x="370" y="380" width="60" height="120" fill="${ink}"/>`;
   }
   if (/wagon|tomato|garden/.test(scene)) {
     return `<rect x="280" y="430" width="240" height="90" rx="12" fill="${accent}"/><circle cx="330" cy="540" r="28" fill="${ink}"/><circle cx="470" cy="540" r="28" fill="${ink}"/>`;

@@ -207,9 +207,12 @@ export async function resolvePrintProductSpec(
 }
 
 export function interiorPageCountForStory(storyPages: number, spec: PrintProductSpec): number {
-  const withTitle = Math.max(0, storyPages) + 1;
   const min = spec.pages.min_page_count;
   const step = spec.pages.page_count_mod || 2;
+  if (storyPages >= min && storyPages % step === 0 && storyPages <= spec.pages.max_page_count) {
+    return storyPages;
+  }
+  const withTitle = Math.max(0, storyPages) + 1;
   let count = Math.max(withTitle, min);
   const remainder = count % step;
   if (remainder !== 0) count += step - remainder;

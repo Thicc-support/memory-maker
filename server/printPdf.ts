@@ -89,7 +89,8 @@ async function loadStoryImages(book: PdfBook): Promise<Array<Buffer | null>> {
 export async function renderPrintInteriorPdf(book: PdfBook, spec: PrintProductSpec): Promise<{ pdf: Buffer; pageCount: number }> {
   const pages = book.pages || [];
   const images = await loadStoryImages(book);
-  const pageCount = interiorPageCountForStory(pages.length, spec);
+  const hasFrontMatter = pages.some((page) => page.type === "front-matter");
+  const pageCount = interiorPageCountForStory(hasFrontMatter ? pages.length : pages.length, spec);
   const size = interiorPageSize(spec);
   const bleed = spec.pages.bleeds;
   const safe = spec.pages.safe_zone;
@@ -119,32 +120,40 @@ export async function renderPrintInteriorPdf(book: PdfBook, spec: PrintProductSp
     doc.rect(0, 0, size.width, size.height).fill("#FDFBF7");
   };
 
-  doc.addPage({ size: [size.width, size.height], margin: 0 });
-  doc.rect(0, 0, size.width, size.height).fill("#FDFBF7");
-  doc.fillColor("#3d3126").font(FONT_BOLD).fontSize(26)
-    .text(book.title || "Untitled Story", contentLeft, size.height / 2 - 48, {
-      width: contentWidth,
-      align: "center",
-    });
-  if (book.recipientName) {
-    doc.font(FONT_ITALIC).fontSize(14).fillColor("#6b5b4b")
-      .text(`For ${book.recipientName}`, contentLeft, doc.y + 12, {
+  let writtenPages = 0;
+  if (!hasFrontMatter) {
+    doc.addPage({ size: [size.width, size.height], margin: 0 });
+    doc.rect(0, 0, size.width, size.height).fill("#FDFBF7");
+    doc.fillColor("#3d3126").font(FONT_BOLD).fontSize(26)
+      .text(book.title || "Untitled Story", contentLeft, size.height / 2 - 48, {
         width: contentWidth,
         align: "center",
       });
+    writtenPages = 1;
   }
-  doc.font(FONT_REGULAR).fontSize(11).fillColor("#8a7a6a")
-    .text("A TaleWeaver keepsake", contentLeft, size.height - bleed.bottom - safe.bottom - 28, {
-      width: contentWidth,
-      align: "center",
-    });
-
-  let writtenPages = 1;
   pages.forEach((page, index) => {
     doc.addPage({ size: [size.width, size.height], margin: 0 });
     writtenPages += 1;
     doc.rect(0, 0, size.width, size.height).fill("#FFFDF9");
     const image = images[index];
+    if (page.type === "action") {
+      if (image) {
+        try {
+          doc.image(image, 0, 0, { cover: [size.width, size.height], align: "center", valign: "center" });
+        } catch {
+          // Keep the caption even if the illustration cannot be drawn.
+        }
+      }
+      doc.rect(0, size.height - 90, size.width, 90).fill("#1f1a17");
+      doc.fillColor("#FFF8EE").font(FONT_BOLD).fontSize(28)
+        .text(page.caption || page.text || "", contentLeft, size.height - 62, { width: contentWidth, align: "center" });
+      return;
+    }
+    if (page.type === "front-matter" || page.type === "end") {
+      doc.fillColor("#3d3126").font(FONT_BOLD).fontSize(24)
+        .text(page.text || "", contentLeft, size.height / 2 - 20, { width: contentWidth, align: "center" });
+      return;
+    }
     if (image) {
       try {
         doc.image(image, 0, 0, {

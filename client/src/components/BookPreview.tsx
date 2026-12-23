@@ -9,6 +9,8 @@ import { downloadBookPdf } from "@/lib/pdfDownload";
 interface BookPage {
   text: string;
   image: string;
+  type?: "story" | "action" | "front-matter" | "end";
+  caption?: string;
 }
 
 interface BookPreviewProps {
@@ -195,8 +197,8 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
             </div>
           ) : (
             <>
-              <p className="font-heading text-xl md:text-2xl leading-relaxed text-slate-800 relative z-10" data-testid="text-page-content">
-                {currentPages[page]?.text}
+              <p className={`font-heading leading-relaxed text-slate-800 relative z-10 ${currentPages[page]?.type === "action" ? "text-3xl md:text-4xl" : "text-xl md:text-2xl"}`} data-testid="text-page-content">
+                {currentPages[page]?.caption || currentPages[page]?.text}
               </p>
               {bookId && (
                 <div className="absolute top-4 right-4 z-10 flex gap-1">
@@ -220,12 +222,21 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
         <div className="w-1/2 bg-white relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-l from-black/5 to-transparent pointer-events-none z-10" />
           {currentPages[page]?.image ? (
-            <img
-              src={currentPages[page].image}
-              alt="Page illustration"
-              className="w-full h-full object-cover p-4 md:p-8"
-              data-testid="img-page-illustration"
-            />
+            <div className="relative w-full h-full">
+              <img
+                src={currentPages[page].image}
+                alt="Page illustration"
+                className={`w-full h-full object-cover ${currentPages[page]?.type === "action" ? "" : "p-4 md:p-8"}`}
+                data-testid="img-page-illustration"
+              />
+              {currentPages[page]?.type === "action" && (
+                <div className="absolute left-0 right-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-6 pb-8 pt-16">
+                  <p className="font-heading text-3xl md:text-5xl text-white text-center drop-shadow">{currentPages[page]?.caption || currentPages[page]?.text}</p>
+                </div>
+              )}
+            </div>
+          ) : currentPages[page]?.type === "front-matter" || currentPages[page]?.type === "end" ? (
+            <div className="w-full h-full bg-[#FDFBF7]" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-muted-foreground">
               <Loader2 className="animate-spin" size={32} />

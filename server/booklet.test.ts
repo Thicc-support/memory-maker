@@ -88,4 +88,27 @@ describe("booklet PDF rendering", () => {
     assert.equal(guidePages.length, 1);
     assert.match(booklet.toString("latin1"), /\/MediaBox\s*\[\s*0\s+0\s+792\s+612\s*\]/);
   });
+
+  test("renders a 24-page book that includes action and front-matter pages", async () => {
+    const pages = [
+      { type: "front-matter" as const, frontMatterKind: "title" as const, text: "Moon Picnic", image: "" },
+      { type: "front-matter" as const, frontMatterKind: "dedication" as const, text: "For Mia", image: "" },
+      { type: "front-matter" as const, frontMatterKind: "belongs" as const, text: "This book belongs to Mia.", image: "" },
+      ...Array.from({ length: 16 }, (_, index) => ({ type: "story" as const, text: `Story ${index + 1}`, image: "" })),
+      ...Array.from({ length: 4 }, () => ({ type: "action" as const, text: "Woohoo!", caption: "Woohoo!", image: "" })),
+      { type: "end" as const, text: "The End", image: "" },
+    ];
+    const booklet = await renderBookletPdf({
+      id: "book-long",
+      userId: "user-long",
+      title: "Moon Picnic",
+      recipientName: "Mia",
+      theme: "Adventure",
+      style: "watercolor",
+      pages,
+    });
+    const bookletPages = booklet.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || [];
+    assert.equal(pages.length, 24);
+    assert.equal(bookletPages.length, 12);
+  });
 });

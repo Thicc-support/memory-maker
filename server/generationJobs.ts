@@ -166,7 +166,7 @@ async function setPageStatus(
   }
 }
 
-async function saveBookPage(bookId: string, pageIndex: number, page: { text: string; image: string }): Promise<void> {
+async function saveBookPage(bookId: string, pageIndex: number, page: { text: string; image: string; type?: string; caption?: string; imagePrompt?: string; frontMatterKind?: string }): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -261,7 +261,8 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           theme,
           subject: payload.subject || recipientName,
           bookType: payload.bookType || "Story Book",
-          bookLength: payload.bookLength || "Standard Story",
+          bookLength: payload.bookLength || "32 pages",
+          dedication: payload.dedication,
           style,
           interviewAnswers: payload.interviewAnswers || {},
           messages: payload.messages || [],
@@ -279,7 +280,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
         return;
       }
 
-      pages = storyPages.map((page) => ({ text: page.text, image: "" }));
+      pages = storyPages.map((page) => ({ ...page, image: "" }));
       pageStatuses = emptyPageStatuses(pages.length);
 
       const created = await storage.createBook({
@@ -318,7 +319,8 @@ export async function processGenerationJob(jobId: string): Promise<void> {
       const currentJob = await storage.getGenerationJob(jobId);
       const currentBook = bookId ? await storage.getBook(bookId) : undefined;
       const existingImage = currentBook?.pages?.[pageIndex]?.image;
-      if (currentJob?.pageStatuses?.[pageIndex]?.status === "completed" && existingImage) {
+      const textOnly = page.type === "front-matter" || page.type === "end";
+      if (currentJob?.pageStatuses?.[pageIndex]?.status === "completed" && (existingImage || textOnly)) {
         return;
       }
 
@@ -331,13 +333,19 @@ export async function processGenerationJob(jobId: string): Promise<void> {
         // text-prompt only. After generation (success or failure), consume and
         // delete those reference images immediately and rely on UPLOAD_TTL_MS
         // cleanup as a safety net.
+        if (page.type === "front-matter" || page.type === "end") {
+          await saveBookPage(bookId!, pageIndex, { ...page, image: page.image || "" });
+          await setPageStatus(jobId, pageIndex, { pageNumber: pageIndex + 1, status: "completed", error: null });
+          return;
+        }
         const imageResult = await generateIllustration(
-          page.text,
+          page.caption || page.text,
           style,
           recipientName,
           theme,
           pageIndex + 1,
           pages.length,
+          page.imagePrompt,
         );
         const objectKey = await persistGeneratedIllustration({
           userId: job!.userId,
@@ -345,11 +353,11 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           pageIndex,
           imageResult,
         });
-        await saveBookPage(bookId!, pageIndex, { text: page.text, image: objectKey });
+        await saveBookPage(bookId!, pageIndex, { ...page, image: objectKey });
         await setPageStatus(jobId, pageIndex, { pageNumber: pageIndex + 1, status: "completed", error: null });
       } catch (err) {
         console.error(`Illustration failed for page ${pageIndex + 1}:`, redactForLog(err));
-        await saveBookPage(bookId!, pageIndex, { text: page.text, image: "" });
+        await saveBookPage(bookId!, pageIndex, { ...page, image: "" });
         await setPageStatus(jobId, pageIndex, {
           pageNumber: pageIndex + 1,
           status: "failed",

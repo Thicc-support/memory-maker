@@ -520,7 +520,8 @@ export async function registerRoutes(
           theme: draftData.theme || "Adventure",
           subject: draftData.subject || draftData.recipientName || "a brave child",
           bookType: draftData.bookType || "Story Book",
-          bookLength: draftData.bookLength || "Standard Story",
+          bookLength: draftData.bookLength || "32 pages",
+          dedication: draftData.interviewAnswers?.dedication,
           style: draftData.selectedStyle || "whimsical",
           interviewAnswers: draftData.interviewAnswers || {},
           messages: draftData.messages || [],
@@ -598,7 +599,7 @@ export async function registerRoutes(
       }
 
       const totalPages = estimateTotalPages(
-        draftData.bookLength || "Standard Story",
+        draftData.bookLength || "32 pages",
         draftData.recipientAge || "5",
       );
 
@@ -622,7 +623,8 @@ export async function registerRoutes(
             theme: draftData.theme || "Adventure",
             subject: draftData.subject || draftData.recipientName || "a brave child",
             bookType: draftData.bookType || "Story Book",
-            bookLength: draftData.bookLength || "Standard Story",
+            bookLength: draftData.bookLength || "32 pages",
+            dedication: draftData.interviewAnswers?.dedication,
             interviewAnswers: draftData.interviewAnswers || {},
             messages: draftData.messages || [],
             usageEventId: eventId,
@@ -704,12 +706,13 @@ export async function registerRoutes(
         "/api/books/:id/regenerate-page",
         getImageProvider(),
         () => generateIllustration(
-          text,
+          pages[pageIndex].caption || text,
           book.style || "whimsical",
           book.recipientName || "the character",
           book.theme || "Adventure",
           pageIndex + 1,
-          pages.length
+          pages.length,
+          pages[pageIndex].imagePrompt,
         ),
       );
       if (imageUrl === undefined) return;
@@ -720,7 +723,7 @@ export async function registerRoutes(
         pageIndex,
         imageResult: imageUrl,
       });
-      pages[pageIndex] = { text, image: objectKey };
+      pages[pageIndex] = { ...pages[pageIndex], text, image: objectKey };
 
       const updated = await storage.updateBook(routeParam(req, "id"), { pages });
       res.json(updated ? presentBook(updated) : updated);

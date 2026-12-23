@@ -80,7 +80,14 @@ export const books = pgTable("books", {
   recipientName: text("recipient_name"),
   theme: text("theme"),
   style: text("style"),
-  pages: jsonb("pages").$type<Array<{ text: string; image: string }>>().default([]),
+  pages: jsonb("pages").$type<Array<{
+    text: string;
+    image: string;
+    type?: "story" | "action" | "front-matter" | "end";
+    caption?: string;
+    imagePrompt?: string;
+    frontMatterKind?: "title" | "dedication" | "belongs";
+  }>>().default([]),
   format: text("format").notNull().default("digital"),
   status: text("status").notNull().default("generated"),
   draftId: varchar("draft_id"),
@@ -257,6 +264,7 @@ export type GenerationStoryPayload = {
   subject?: string;
   bookType?: string;
   bookLength?: string;
+  dedication?: string;
   interviewAnswers?: Record<string, string>;
   messages?: unknown[];
   usageEventId?: string;

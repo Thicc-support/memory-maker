@@ -233,20 +233,30 @@ describe("generation jobs API", () => {
       headers: { Cookie: owner.cookie },
     });
     assert.equal(bookRes.status, 200);
-    const book = await bookRes.json() as { pages: Array<{ text: string; image: string }> };
-    assert.ok(book.pages.length > 0);
+    const book = await bookRes.json() as { pages: Array<{ text: string; image: string; type?: string }> };
+    assert.ok(book.pages.length >= 24);
     for (const [index, page] of book.pages.entries()) {
+      if (!page.image) {
+        assert.ok(page.type === "front-matter" || page.type === "end");
+        continue;
+      }
       assert.doesNotMatch(page.image, /^data:image\//);
       assert.match(page.image, new RegExp(`^/api/books/${job.bookId}/pages/${index}/image`));
     }
 
     const stored = await pool.query(`SELECT pages FROM books WHERE id = $1`, [job.bookId]);
-    for (const page of stored.rows[0].pages as Array<{ image: string }>) {
+    for (const page of stored.rows[0].pages as Array<{ image: string; type?: string }>) {
+      if (!page.image) {
+        assert.ok(page.type === "front-matter" || page.type === "end");
+        continue;
+      }
       assert.doesNotMatch(page.image, /^data:image\//);
       assert.match(page.image, /^books\//);
     }
 
-    const imageRes = await fetch(`${baseUrl}${book.pages[0].image}`, {
+    const illustrated = book.pages.find((page) => page.image);
+    assert.ok(illustrated?.image);
+    const imageRes = await fetch(`${baseUrl}${illustrated.image}`, {
       headers: { Cookie: owner.cookie },
     });
     assert.equal(imageRes.status, 200);
@@ -255,11 +265,12 @@ describe("generation jobs API", () => {
     const bytes = Buffer.from(await imageRes.arrayBuffer());
     assert.ok(bytes.length > 0);
 
-    const signedOut = await fetch(`${baseUrl}/api/books/${job.bookId}/pages/0/image`);
+    const illustratedIndex = book.pages.findIndex((page) => page.image);
+    const signedOut = await fetch(`${baseUrl}/api/books/${job.bookId}/pages/${illustratedIndex}/image`);
     assert.equal(signedOut.status, 401);
 
     const other = await registerUser(baseUrl, "job-other");
-    const forbidden = await fetch(`${baseUrl}/api/books/${job.bookId}/pages/0/image`, {
+    const forbidden = await fetch(`${baseUrl}/api/books/${job.bookId}/pages/${illustratedIndex}/image`, {
       headers: { Cookie: other.cookie },
     });
     assert.equal(forbidden.status, 403);
@@ -358,7 +369,7 @@ describe("generation job illustration retry", () => {
   before(async () => {
     process.env.DATABASE_URL = DATABASE_URL;
     const started = await startServer({
-      AI_MOCK_FAIL_PAGES: "2",
+      AI_MOCK_FAIL_PAGES: "4",
       AI_MOCK_FAIL_ONCE: "1",
     });
     child = started.child;
@@ -391,12 +402,12 @@ describe("generation job illustration retry", () => {
       headers: { Cookie: owner.cookie },
     });
     const book = await bookRes.json() as { pages: Array<{ image: string }> };
-    assert.equal(book.pages[1].image, "");
+    assert.equal(book.pages[3].image, "");
 
     const stored = await pool.query(`SELECT pages FROM books WHERE id = $1`, [failed.bookId]);
-    assert.equal(stored.rows[0].pages[1].image, "");
-    assert.notEqual(stored.rows[0].pages[0].image, "");
-    assert.doesNotMatch(stored.rows[0].pages[0].image, /^data:image\//);
+    assert.equal(stored.rows[0].pages[3].image, "");
+    assert.notEqual(stored.rows[0].pages[4].image, "");
+    assert.doesNotMatch(stored.rows[0].pages[4].image, /^data:image\//);
 
     const signedOutRetry = await fetch(`${baseUrl}/api/generation-jobs/${jobId}/retry`, { method: "POST" });
     assert.equal(signedOutRetry.status, 401);
@@ -422,6 +433,6 @@ describe("generation job illustration retry", () => {
       headers: { Cookie: owner.cookie },
     });
     const retried = await retriedBook.json() as { pages: Array<{ image: string }> };
-    assert.match(retried.pages[1].image, /^\/api\/books\//);
+    assert.match(retried.pages[3].image, /^\/api\/books\//);
   });
 });

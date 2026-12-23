@@ -95,6 +95,17 @@ export const insertBookSchema = createInsertSchema(books).omit({
 export type InsertBook = z.infer<typeof insertBookSchema>;
 export type Book = typeof books.$inferSelect;
 
+export type OrderShippingAddress = {
+  name: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  state: string;
+  zip: string;
+  country: string;
+  phone?: string;
+};
+
 export const orders = pgTable("orders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
@@ -104,15 +115,21 @@ export const orders = pgTable("orders", {
   amount: integer("amount").notNull(),
   stripeSessionId: text("stripe_session_id"),
   stripePaymentId: text("stripe_payment_id"),
-  shippingAddress: jsonb("shipping_address").$type<{
-    name: string;
-    line1: string;
-    line2?: string;
-    city: string;
-    state: string;
-    zip: string;
-    country: string;
-  }>(),
+  shippingAddress: jsonb("shipping_address").$type<OrderShippingAddress>(),
+  fulfillmentStatus: text("fulfillment_status"),
+  rpiCustomerOrderId: text("rpi_customer_order_id"),
+  rpiOrderStatus: text("rpi_order_status"),
+  trackingNumber: text("tracking_number"),
+  trackingCarrier: text("tracking_carrier"),
+  trackingUrl: text("tracking_url"),
+  printError: text("print_error"),
+  coverObjectKey: text("cover_object_key"),
+  interiorObjectKey: text("interior_object_key"),
+  printPageCount: integer("print_page_count"),
+  printSku: text("print_sku"),
+  reviewNote: text("review_note"),
+  fulfillmentClaimedAt: timestamp("fulfillment_claimed_at"),
+  fulfillmentUpdatedAt: timestamp("fulfillment_updated_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

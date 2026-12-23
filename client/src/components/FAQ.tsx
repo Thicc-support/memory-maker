@@ -33,7 +33,7 @@ export function FAQ() {
         <AccordionItem value="item-3">
           <AccordionTrigger className="text-lg font-bold">How much does it cost?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            Digital keepsake books are $19.99. Printed softcover keepsakes are $39.99, and premium hardcover keepsakes are $59.99. Printed books are manually reviewed before fulfillment so the final book looks right.
+            Digital keepsake books are $19.99. Printed softcover keepsakes are $39.99, and premium hardcover keepsakes are $59.99. Printed books are reviewed before printing and ship to addresses in the United States and Canada.
           </AccordionContent>
         </AccordionItem>
 

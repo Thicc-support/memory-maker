@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import type { Express, Request, Response, NextFunction } from "express";
 import express from "express";
 import { storage } from "./storage";
+import { refreshRpiOrderStatus, schedulePhysicalFulfillment } from "./fulfillment";
 
 
 function routeParam(req: Request, name: string): string {
@@ -72,6 +73,7 @@ export function shippingAddressFromSession(session: Stripe.Checkout.Session) {
   const details = session.collected_information?.shipping_details
     ?? (session as { shipping_details?: { name?: string | null; address?: Stripe.Address | null } | null }).shipping_details;
   if (!details?.address) return null;
+  const phone = session.customer_details?.phone || undefined;
   return {
     name: details.name || "",
     line1: details.address.line1 || "",
@@ -80,6 +82,7 @@ export function shippingAddressFromSession(session: Stripe.Checkout.Session) {
     state: details.address.state || "",
     zip: details.address.postal_code || "",
     country: details.address.country || "",
+    ...(phone ? { phone } : {}),
   };
 }
 
@@ -119,13 +122,23 @@ export function registerStripeRoutes(app: Express) {
             if (orderId && userId) {
               const order = await storage.getOrder(orderId);
               // Validate ownership and idempotency
-              if (order && order.userId === userId && order.status !== "paid") {
-                await storage.updateOrder(orderId, {
-                  status: "paid",
-                  stripeSessionId: session.id,
-                  stripePaymentId: (session.payment_intent as string) || null,
-                  shippingAddress: shippingAddressFromSession(session) || order.shippingAddress,
-                });
+              if (order && order.userId === userId) {
+                if (order.status !== "paid") {
+                  await storage.updateOrder(orderId, {
+                    status: "paid",
+                    stripeSessionId: session.id,
+                    stripePaymentId: (session.payment_intent as string) || null,
+                    shippingAddress: shippingAddressFromSession(session) || order.shippingAddress,
+                  });
+                } else if (!order.shippingAddress) {
+                  const shippingAddress = shippingAddressFromSession(session);
+                  if (shippingAddress) {
+                    await storage.updateOrder(orderId, { shippingAddress });
+                  }
+                }
+                if (order.format === "softcover" || order.format === "hardcover") {
+                  schedulePhysicalFulfillment(orderId);
+                }
               }
             }
 
@@ -231,8 +244,9 @@ export function registerStripeRoutes(app: Express) {
             },
           ],
           shipping_address_collection: format === "digital" ? undefined : {
-            allowed_countries: ["US", "CA", "GB", "AU", "DE", "FR", "NL", "IE"],
+            allowed_countries: ["US", "CA"],
           },
+          phone_number_collection: format === "digital" ? undefined : { enabled: true },
           metadata: { orderId: order.id, userId: user!.id, bookId, format },
           success_url: `${origin}/order/success?session_id={CHECKOUT_SESSION_ID}&order_id=${order.id}`,
           cancel_url: `${origin}/book/${bookId}?checkout=cancelled`,
@@ -344,6 +358,9 @@ export function registerStripeRoutes(app: Express) {
             shippingAddress: shippingAddressFromSession(session) || order.shippingAddress,
           })) || order;
         }
+        if (session.payment_status === "paid" && (updatedOrder.format === "softcover" || updatedOrder.format === "hardcover")) {
+          schedulePhysicalFulfillment(updatedOrder.id);
+        }
 
         res.json({
           sessionId: session.id,
@@ -364,6 +381,13 @@ export function registerStripeRoutes(app: Express) {
         const order = await storage.getOrder(routeParam(req, "id"));
         if (!order || order.userId !== (req.user as any).id) {
           return res.status(404).json({ message: "Order not found" });
+        }
+        if (order.rpiCustomerOrderId && order.fulfillmentStatus !== "shipped") {
+          try {
+            return res.json(await refreshRpiOrderStatus(order));
+          } catch {
+            return res.json(order);
+          }
         }
         res.json(order);
       } catch (err) {

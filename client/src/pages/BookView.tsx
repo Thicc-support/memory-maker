@@ -5,11 +5,22 @@ import { BookPreview } from "@/components/BookPreview";
 import { useAuth } from "@/lib/auth";
 import { Loader2 } from "lucide-react";
 
+interface PrintOrder {
+  id: string;
+  format: string;
+  status: string;
+  fulfillmentStatus?: string | null;
+  trackingNumber?: string | null;
+  trackingCarrier?: string | null;
+  trackingUrl?: string | null;
+}
+
 interface Book {
   id: string;
   title: string;
   pages: Array<{ text: string; image: string }>;
   canDownloadPdf?: boolean;
+  printOrders?: PrintOrder[];
 }
 
 export default function BookView() {
@@ -73,6 +84,22 @@ export default function BookView() {
     <div className="min-h-screen bg-slate-50/50">
       <Navbar />
       <div className="container mx-auto px-6 py-12">
+        {(book.printOrders || []).filter((order) => order.status === "paid").map((order) => (
+          <div key={order.id} className="mb-6 bg-white rounded-2xl border border-border p-5" data-testid={`card-print-order-${order.id}`}>
+            <p className="font-heading font-bold capitalize">{order.format} print order</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              Status: {order.fulfillmentStatus || order.status}
+            </p>
+            {order.trackingNumber && (
+              <p className="text-sm mt-1">
+                Tracking: {order.trackingCarrier ? `${order.trackingCarrier} · ` : ""}
+                {order.trackingUrl ? (
+                  <a className="text-primary underline" href={order.trackingUrl} target="_blank" rel="noreferrer">{order.trackingNumber}</a>
+                ) : order.trackingNumber}
+              </p>
+            )}
+          </div>
+        ))}
         <BookPreview
           bookId={book.id}
           title={book.title}

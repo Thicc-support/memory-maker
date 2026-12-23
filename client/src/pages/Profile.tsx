@@ -35,6 +35,11 @@ interface Order {
   status: string;
   amount: number;
   createdAt: string | null;
+  fulfillmentStatus?: string | null;
+  rpiOrderStatus?: string | null;
+  trackingNumber?: string | null;
+  trackingCarrier?: string | null;
+  trackingUrl?: string | null;
 }
 
 interface Favorite {
@@ -579,15 +584,23 @@ export default function Profile() {
                     <div className="flex-1">
                       <h3 className="font-heading font-bold">{getBookTitle(order.bookId)}</h3>
                       <p className="text-sm text-muted-foreground">
-                        {order.format} · ${(order.amount / 100).toFixed(2)} · {order.status}
+                        {order.format} · ${(order.amount / 100).toFixed(2)} · {order.fulfillmentStatus || order.status}
                       </p>
+                      {order.trackingNumber && (
+                        <p className="text-sm mt-1">
+                          Tracking: {order.trackingCarrier ? `${order.trackingCarrier} · ` : ""}
+                          {order.trackingUrl ? (
+                            <a className="text-primary underline" href={order.trackingUrl} target="_blank" rel="noreferrer">{order.trackingNumber}</a>
+                          ) : order.trackingNumber}
+                        </p>
+                      )}
                     </div>
                     <span className={`text-xs font-bold px-3 py-1 rounded-full ${
-                      order.status === "completed" ? "bg-green-100 text-green-700" :
+                      order.fulfillmentStatus === "shipped" || order.status === "completed" ? "bg-green-100 text-green-700" :
                       order.status === "pending" ? "bg-yellow-100 text-yellow-700" :
                       "bg-slate-100 text-slate-700"
                     }`}>
-                      {order.status}
+                      {order.fulfillmentStatus || order.status}
                     </span>
                   </div>
                 ))}

@@ -4,6 +4,16 @@ import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { generateStory, generateIllustration, getStoryProvider, getImageProvider } from "./ai";
 import { registerStripeRoutes, BOOK_PRICES } from "./stripe";
+import { registerRpiWebhook } from "./rpiWebhook";
+import { registerPrintAssetRoutes } from "./printAssets";
+import {
+  approvePhysicalOrder,
+  refreshRpiOrderStatus,
+  rejectPhysicalOrder,
+  rpiAutoSubmitEnabled,
+} from "./fulfillment";
+import { isOwnerUser } from "./owner";
+import { getObjectStorage } from "./objectStorage";
 import {
   parseBody,
   draftWriteSchema,
@@ -109,6 +119,8 @@ export async function registerRoutes(
 ): Promise<Server> {
   setupAuth(app);
   registerStripeRoutes(app);
+  registerRpiWebhook(app);
+  registerPrintAssetRoutes(app);
   startGenerationWorker();
 
   // User photos are never served as public static files. Any leftover /uploads
@@ -183,10 +195,25 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Book not found" });
       }
       const entitled = await canDownloadBookPdf(req.user!.id, book.id);
+      const bookOrders = await storage.getOrdersByBook(req.user!.id, book.id);
+      const printOrders = bookOrders
+        .filter((order) => order.format === "softcover" || order.format === "hardcover")
+        .map((order) => ({
+          id: order.id,
+          format: order.format,
+          status: order.status,
+          fulfillmentStatus: order.fulfillmentStatus,
+          rpiOrderStatus: order.rpiOrderStatus,
+          trackingNumber: order.trackingNumber,
+          trackingCarrier: order.trackingCarrier,
+          trackingUrl: order.trackingUrl,
+          printError: order.printError,
+        }));
       res.json({
         ...presentBook(book),
         canDownloadPdf: entitled,
         hasPaidDigitalOrder: entitled,
+        printOrders,
       });
     } catch (err) { next(err); }
   });
@@ -758,6 +785,124 @@ export async function registerRoutes(
 
       res.status(201).json(order);
     } catch (err) { next(err); }
+  });
+
+  function requireOwner(req: Request, res: Response, next: NextFunction) {
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
+    if (!isOwnerUser(req.user as { email?: string })) {
+      return res.status(403).json({ message: "Owner access required" });
+    }
+    next();
+  }
+
+  async function presentReviewOrder(orderId: string) {
+    const order = await storage.getOrder(orderId);
+    if (!order) return null;
+    const book = await storage.getBook(order.bookId);
+    const user = await storage.getUser(order.userId);
+    return {
+      id: order.id,
+      format: order.format,
+      status: order.status,
+      amount: order.amount,
+      fulfillmentStatus: order.fulfillmentStatus,
+      printSku: order.printSku,
+      printPageCount: order.printPageCount,
+      reviewNote: order.reviewNote,
+      printError: order.printError,
+      shippingAddress: order.shippingAddress,
+      createdAt: order.createdAt,
+      customer: user ? { name: user.name, email: user.email } : null,
+      book: book ? {
+        id: book.id,
+        title: book.title,
+        recipientName: book.recipientName,
+        theme: book.theme,
+        style: book.style,
+        pages: (book.pages || []).map((page, index) => ({
+          text: page.text,
+          image: `/api/admin/print-orders/${order.id}/pages/${index}/image`,
+        })),
+      } : null,
+      coverPdfUrl: order.coverObjectKey ? `/api/admin/print-orders/${order.id}/pdf/cover` : null,
+      interiorPdfUrl: order.interiorObjectKey ? `/api/admin/print-orders/${order.id}/pdf/interior` : null,
+    };
+  }
+
+  app.get("/api/admin/print-orders", requireOwner, async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const orders = await storage.listPrintReviewOrders();
+      const presented = await Promise.all(orders.map((order) => presentReviewOrder(order.id)));
+      res.json({
+        autoSubmit: rpiAutoSubmitEnabled(),
+        orders: presented.filter(Boolean),
+      });
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/admin/print-orders/:id", requireOwner, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const presented = await presentReviewOrder(routeParam(req, "id"));
+      if (!presented) return res.status(404).json({ message: "Order not found" });
+      res.json(presented);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/admin/print-orders/:id/pdf/:kind", requireOwner, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const order = await storage.getOrder(routeParam(req, "id"));
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      const kind = routeParam(req, "kind");
+      const key = kind === "cover" ? order.coverObjectKey : kind === "interior" ? order.interiorObjectKey : null;
+      if (!key) return res.status(404).json({ message: "Print file not found" });
+      const stored = await getObjectStorage().getObject(key);
+      if (!stored) return res.status(404).json({ message: "Print file not found" });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Content-Disposition", `inline; filename="${kind}.pdf"`);
+      res.send(stored.body);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/admin/print-orders/:id/pages/:pageIndex/image", requireOwner, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const order = await storage.getOrder(routeParam(req, "id"));
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      const book = await storage.getBook(order.bookId);
+      if (!book) return res.status(404).json({ message: "Book not found" });
+      const pageIndex = Number.parseInt(routeParam(req, "pageIndex"), 10);
+      const pages = book.pages || [];
+      if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= pages.length) {
+        return res.status(404).json({ message: "Page not found" });
+      }
+      const loaded = await loadBookPageImage(pages[pageIndex]?.image);
+      if (!loaded) return res.status(404).json({ message: "Image not found" });
+      res.setHeader("Content-Type", loaded.contentType);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(loaded.body);
+    } catch (err) { next(err); }
+  });
+
+  app.post("/api/admin/print-orders/:id/approve", requireOwner, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const order = await approvePhysicalOrder(routeParam(req, "id"));
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      res.json(await presentReviewOrder(order.id));
+    } catch (err) { next(err); }
+  });
+
+  app.post("/api/admin/print-orders/:id/reject", requireOwner, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const note = typeof req.body?.note === "string" ? req.body.note : "";
+      const order = await rejectPhysicalOrder(routeParam(req, "id"), note);
+      if (!order) return res.status(404).json({ message: "Order not found" });
+      res.json(await presentReviewOrder(order.id));
+    } catch (err: any) {
+      if (err?.message) return res.status(400).json({ message: err.message });
+      next(err);
+    }
   });
 
   // ========== STORY PROFILES ==========

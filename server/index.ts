@@ -23,7 +23,7 @@ const jsonParser = express.json({
 });
 
 app.use((req, res, next) => {
-  if (req.originalUrl === "/api/webhooks/stripe") return next();
+  if (req.originalUrl === "/api/webhooks/stripe" || req.originalUrl.startsWith("/api/webhooks/rpi")) return next();
   return jsonParser(req, res, next);
 });
 

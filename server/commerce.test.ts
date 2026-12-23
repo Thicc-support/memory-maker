@@ -1,6 +1,8 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { pool } from "./db";
@@ -69,10 +71,30 @@ describe("example books", () => {
       "uncle-rays-taco-truck",
       "my-dad-the-firefighter",
     ]);
+    assert.deepEqual(EXAMPLE_BOOKS.map((book) => book.style), [
+      "animated-movie",
+      "classic-watercolor",
+      "hand-painted-anime",
+      "crayon-pencil",
+      "comic-book-hero",
+    ]);
+    assert.deepEqual(EXAMPLE_BOOKS.filter((book) => book.featured).map((book) => book.slug), [
+      "my-mom-the-hero",
+      "grandpas-garden-stories",
+      "moms-and-dads-pine-lake-tradition",
+      "uncle-rays-taco-truck",
+    ]);
     const hero = EXAMPLE_BOOKS.find((book) => book.slug === "my-mom-the-hero");
     assert.equal(hero?.placeholderArt, false);
     assert.ok(hero?.pages.some((page) => page.image.endsWith(".jpg")));
     assert.ok(EXAMPLE_BOOKS.some((book) => book.pages.some((page) => page.caption === "Best day ever!")));
+    for (const book of EXAMPLE_BOOKS) {
+      assert.match(book.dedication, /so you can read about/);
+      for (const page of book.pages) {
+        if (!page.image) continue;
+        assert.equal(fs.existsSync(path.join(process.cwd(), "client/public", page.image.replace(/^\//, ""))), true, `${page.image} is missing`);
+      }
+    }
   });
 });
 

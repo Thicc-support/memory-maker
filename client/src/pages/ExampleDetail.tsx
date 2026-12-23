@@ -45,9 +45,11 @@ export default function ExampleDetail() {
   return (
     <div className="min-h-screen bg-slate-50/50">
       <Navbar />
-      <div className="container mx-auto px-6 py-12 grid lg:grid-cols-[1.3fr_0.7fr] gap-8">
-        <ExampleFlipbook title={book.title} pages={book.pages} coverImage={book.pages[0]?.image} />
-        <aside className="bg-white rounded-2xl border border-border p-6 h-fit">
+      <div className="container mx-auto px-4 sm:px-6 py-12 grid lg:grid-cols-[1.3fr_0.7fr] gap-8">
+        <div className="min-w-0">
+          <ExampleFlipbook title={book.title} pages={book.pages} coverImage={book.pages[0]?.image} />
+        </div>
+        <aside className="bg-white rounded-2xl border border-border p-6 h-fit min-w-0">
           <h1 className="font-heading text-3xl font-bold">{book.title}</h1>
           {book.placeholderArt && <p className="text-sm text-amber-700 mt-2">These illustrations are labeled placeholders until the owner runs the seed script and approves the art.</p>}
           {!book.placeholderArt && <p className="text-sm text-muted-foreground mt-2">Sample {getBookStyle(book.style).name} illustrations for this fictional story.</p>}

@@ -32,8 +32,8 @@ export function Hero() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <figure className="rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-white">
             <img
-              src="/examples/dads-sky-day/page-01.jpg"
-              alt="Animated Movie sample cover of Dad and Mia at the airfield"
+              src="/examples/my-mom-the-hero/page-01.jpg"
+              alt="Animated Movie sample cover of a nurse mom in a cape with her child"
               className="w-full aspect-square object-cover"
               width={800}
               height={800}
@@ -42,13 +42,13 @@ export function Hero() {
           </figure>
           <figure className="rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-white mt-6 sm:mt-10">
             <img
-              src="/examples/dads-sky-day/page-10.jpg"
-              alt="Animated Movie action page of Dad flying through the clouds"
+              src="/examples/my-mom-the-hero/page-16.jpg"
+              alt="Animated Movie action page of Mom coming home for a hug"
               className="w-full aspect-square object-cover"
               width={800}
               height={800}
             />
-            <figcaption className="px-3 py-2 text-xs sm:text-sm font-medium text-muted-foreground">Action page: Woohoo!</figcaption>
+            <figcaption className="px-3 py-2 text-xs sm:text-sm font-medium text-muted-foreground">Action page: Best day ever!</figcaption>
           </figure>
         </div>
       </div>

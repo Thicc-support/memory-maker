@@ -52,7 +52,7 @@ function FeaturedExample({ book }: { book: (typeof EXAMPLE_BOOKS)[number] }) {
 }
 
 export default function Home() {
-  const featured = EXAMPLE_BOOKS.filter((book) => book.featured).slice(0, 3);
+  const featured = EXAMPLE_BOOKS.filter((book) => book.featured).slice(0, 4);
 
   return (
     <div className="min-h-screen">
@@ -67,7 +67,7 @@ export default function Home() {
             Flip through a sample, then start a book like it. Sample characters are fictional.
           </p>
         </div>
-        <div className="grid md:grid-cols-3 gap-6">
+        <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-6">
           {featured.map((book) => <FeaturedExample key={book.slug} book={book} />)}
         </div>
         <div className="text-center mt-8">
@@ -80,7 +80,7 @@ export default function Home() {
           <div className="text-center mb-10">
             <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3">Choose a style</h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              The same character, five launch styles. Hand-Painted Anime is the featured wildcard. Pick one to start a book in that look.
+              The same scene, five launch styles. Hand-Painted Anime is the featured wildcard. Pick one to start a book in that look.
             </p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -134,16 +134,16 @@ export default function Home() {
               <li><strong>24, 32, or 40 pages</strong>, chosen to fit the reader.</li>
               <li><strong>A dedication page</strong> for the person the book is for.</li>
               <li><strong>A “This book belongs to” page</strong> at the front.</li>
-              <li><strong>Illustrated action pages</strong>, like a “Woohoo!” skydiving spread.</li>
+              <li><strong>Illustrated action pages</strong>, like a “Best day ever!” spread.</li>
             </ul>
             <figure className="rounded-3xl overflow-hidden border border-border bg-white shadow-sm">
               <img
-                src="/examples/dads-sky-day/page-10.jpg"
-                alt="Action page from Dad's Sky Day showing Dad flying through the clouds"
+                src="/examples/my-mom-the-hero/page-16.jpg"
+                alt="Action page from My Mom, the Hero showing a joyful homecoming hug"
                 className="w-full aspect-square object-cover"
                 loading="lazy"
               />
-              <figcaption className="p-4 text-center font-heading text-2xl">Woohoo!</figcaption>
+              <figcaption className="p-4 text-center font-heading text-2xl">Best day ever!</figcaption>
             </figure>
           </div>
         </div>

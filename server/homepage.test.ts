@@ -4,6 +4,7 @@ import { BOOK_PRICES, DEFAULT_EXTRA_COPY_DISCOUNT_PERCENT, formatUsd } from "@sh
 import { HOMEPAGE_REVIEWS } from "@shared/reviews";
 import { PRINT_PRODUCTION_BUSINESS_DAYS, PRINT_STANDARD_TRANSIT_DAYS, PRINT_TIMING_COPY } from "@shared/printTiming";
 import { BOOK_STYLES, CUSTOMER_BOOK_STYLES } from "@shared/bookStyles";
+import { EXAMPLE_BOOKS } from "@shared/examples";
 
 describe("homepage config", () => {
   test("prices, print timing, and review slot come from shared config", () => {
@@ -21,5 +22,13 @@ describe("homepage config", () => {
     assert.equal(BOOK_STYLES.length, 8);
     assert.equal(CUSTOMER_BOOK_STYLES.length, 5);
     assert.equal(CUSTOMER_BOOK_STYLES.at(-1)?.name, "Hand-Painted Anime");
+    assert.deepEqual(EXAMPLE_BOOKS.filter((book) => book.featured).map((book) => book.title), [
+      "My Mom, the Hero",
+      "Grandpa's Garden Stories",
+      "Our Night at Pine Lake",
+      "Hello, Biscuit!",
+    ]);
+    assert.equal(EXAMPLE_BOOKS.find((book) => book.slug === "super-leos-first-day")?.title, "Super Leo's First Day");
+    assert.equal(EXAMPLE_BOOKS.some((book) => /skydiv|parachute/i.test(`${book.title} ${book.summary}`)), false);
   });
 });

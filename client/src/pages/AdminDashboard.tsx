@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AdminLayout, money } from "@/components/AdminLayout";
+import { getBookStyle } from "@shared/bookStyles";
 
 type Overview = {
   revenue: { today: number; days7: number; days30: number; allTime: number };
@@ -10,6 +11,7 @@ type Overview = {
   booksPurchased: number;
   conversionRate: number;
   pendingReviewCount: number;
+  booksByStyle: Array<{ style: string; count: number }>;
   salesOverTime: Array<{ day: string; orders: number; revenue: number }>;
 };
 
@@ -60,6 +62,19 @@ export default function AdminDashboard() {
               <p>Softcover: {data.ordersByTier.softcover}</p>
               <p>Hardcover: {data.ordersByTier.hardcover}</p>
             </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border p-5">
+            <h2 className="font-bold mb-3">Books by style</h2>
+            {(!data.booksByStyle || data.booksByStyle.length === 0) ? (
+              <p className="text-sm text-muted-foreground">No books yet.</p>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-2 text-sm">
+                {data.booksByStyle.map((row) => (
+                  <p key={row.style}>{getBookStyle(row.style).name}: {row.count}</p>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border p-5">

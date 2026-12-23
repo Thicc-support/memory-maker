@@ -55,7 +55,7 @@ export default function ExampleDetail() {
           <dl className="space-y-2 text-sm">
             <div><dt className="text-muted-foreground">Who it's about</dt><dd>{book.about}</dd></div>
             <div><dt className="text-muted-foreground">Occasion / theme</dt><dd>{book.occasion} · {book.theme}</dd></div>
-            <div><dt className="text-muted-foreground">Illustration style</dt><dd>{getBookStyle(selectedStyle || book.style).title}</dd></div>
+            <div><dt className="text-muted-foreground">Illustration style</dt><dd>{getBookStyle(selectedStyle || book.style).name}</dd></div>
             <div><dt className="text-muted-foreground">Age</dt><dd>{book.age}</dd></div>
             <div><dt className="text-muted-foreground">Page count</dt><dd>{book.pageCount} pages</dd></div>
             <div><dt className="text-muted-foreground">Summary</dt><dd>{book.summary}</dd></div>

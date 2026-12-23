@@ -7,6 +7,7 @@ import { consumeReferenceImages, readReferenceImageBlob } from "./uploads";
 import { pool } from "./db";
 import { completeAiUsage } from "./quotas";
 import { storage } from "./storage";
+import { resolveBookStyleKey } from "@shared/bookStyles";
 
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 const POLL_MS = 1500;
@@ -254,7 +255,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
   }, HEARTBEAT_MS);
 
   try {
-    const style = payload.selectedStyle || "animated-movie";
+    const style = resolveBookStyleKey(payload.selectedStyle);
     const theme = payload.theme || "Adventure";
     const recipientName = payload.recipientName || "the reader";
     let bookId = job.bookId;

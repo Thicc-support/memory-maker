@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth";
 import { Loader2 } from "lucide-react";
+import { getBookStyle } from "@shared/bookStyles";
 
 type ReviewOrder = {
   id: string;
@@ -146,7 +147,7 @@ export default function AdminPrintReview() {
                     <h3 className="font-bold mb-2">Book</h3>
                     <p>Recipient: {selected.book?.recipientName || "—"}</p>
                     <p>Theme: {selected.book?.theme || "—"}</p>
-                    <p>Style: {selected.book?.style || "—"}</p>
+                    <p>Style: {selected.book?.style ? getBookStyle(selected.book.style).name : "—"}</p>
                     <p>Format: {selected.format}</p>
                     <p>SKU: {selected.printSku || "—"}</p>
                     <p>Print pages: {selected.printPageCount || "—"}</p>

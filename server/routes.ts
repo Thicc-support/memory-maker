@@ -14,6 +14,7 @@ import {
 } from "./fulfillment";
 import { isAdminUser } from "./owner";
 import { getObjectStorage } from "./objectStorage";
+import { resolveBookStyleKey } from "@shared/bookStyles";
 import { registerAdminRoutes } from "./adminRoutes";
 import {
   parseBody,
@@ -190,7 +191,12 @@ export async function registerRoutes(
     try {
       const body = parseBody(draftWriteSchema, req.body, res);
       if (!body) return;
-      const draft = await storage.createDraft({ ...body, userId: req.user!.id, title: body.title || "Untitled Story" });
+      const draft = await storage.createDraft({
+        ...body,
+        selectedStyle: body.selectedStyle ? resolveBookStyleKey(body.selectedStyle) : body.selectedStyle,
+        userId: req.user!.id,
+        title: body.title || "Untitled Story",
+      });
       res.status(201).json(draft);
     } catch (err) { next(err); }
   });
@@ -203,7 +209,10 @@ export async function registerRoutes(
       }
       const body = parseBody(draftPatchSchema, req.body, res);
       if (!body) return;
-      const updated = await storage.updateDraft(routeParam(req, "id"), body);
+      const updated = await storage.updateDraft(routeParam(req, "id"), {
+        ...body,
+        selectedStyle: body.selectedStyle ? resolveBookStyleKey(body.selectedStyle) : body.selectedStyle,
+      });
       res.json(updated);
     } catch (err) { next(err); }
   });

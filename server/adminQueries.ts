@@ -57,6 +57,13 @@ export async function getAdminOverview() {
     ORDER BY 1
   `);
 
+  const styles = await pool.query(`
+    SELECT COALESCE(style, 'animated-movie') AS style, COUNT(*)::int AS count
+    FROM books
+    GROUP BY 1
+    ORDER BY count DESC, style ASC
+  `);
+
   const pendingReview = await pool.query(`
     SELECT COUNT(*)::int AS count
     FROM orders
@@ -92,6 +99,7 @@ export async function getAdminOverview() {
     booksPurchased,
     conversionRate: booksCreated > 0 ? booksPurchased / booksCreated : 0,
     pendingReviewCount: pendingReview.rows[0].count,
+    booksByStyle: styles.rows.map((row) => ({ style: row.style, count: row.count })),
     salesOverTime: sales.rows,
   };
 }
@@ -270,7 +278,7 @@ export async function listAdminCustomers() {
 
 export async function listAdminBooks() {
   const books = await pool.query(`
-    SELECT b.id, b.title, b.recipient_name, b.format, b.status, b.created_at,
+    SELECT b.id, b.title, b.recipient_name, b.format, b.status, b.style, b.created_at,
            jsonb_array_length(COALESCE(b.pages, '[]'::jsonb)) AS page_count,
            u.id AS customer_id, u.name AS customer_name, u.email AS customer_email
     FROM books b
@@ -294,6 +302,7 @@ export async function listAdminBooks() {
       recipientName: row.recipient_name,
       format: row.format,
       status: row.status,
+      style: row.style,
       pageCount: row.page_count,
       createdAt: row.created_at,
       previewUrl: `/admin/books/${row.id}`,

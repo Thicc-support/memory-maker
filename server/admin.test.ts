@@ -98,6 +98,7 @@ describe("admin queries", () => {
     assert.ok(overview.ordersByTier.digital >= 1);
     assert.ok(overview.ordersByTier.hardcover >= 1);
     assert.ok(overview.booksCreated >= 1);
+    assert.ok(Array.isArray(overview.booksByStyle));
 
     const hardcover = await listAdminOrders({ format: "hardcover", q: "Admin Query Book" });
     assert.ok(hardcover.some((order) => order.book.title === "Admin Query Book" && order.format === "hardcover"));

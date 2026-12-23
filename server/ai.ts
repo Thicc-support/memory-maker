@@ -8,7 +8,7 @@ import {
   totalPagesForLength,
   type PlannedBookPage,
 } from "@shared/bookPlan";
-import { DEFAULT_BOOK_STYLE, illustrationStylePrompt } from "@shared/bookStyles";
+import { DEFAULT_BOOK_STYLE, getBookStyle, illustrationStylePrompt } from "@shared/bookStyles";
 
 // Decision #2 (Dec 22, 2026) provider and model defaults.
 export const DEFAULT_STORY_PROVIDER = "anthropic";
@@ -503,8 +503,9 @@ function buildIllustrationPrompt(
   imagePrompt?: string,
   cast: Array<{ name: string; role: string }> = [],
 ): string {
-  const styleDesc = illustrationStylePrompt(style || DEFAULT_BOOK_STYLE);
-  const animatedMovie = (style || DEFAULT_BOOK_STYLE) === "animated-movie";
+  const resolvedStyle = style || DEFAULT_BOOK_STYLE;
+  const styleDesc = illustrationStylePrompt(resolvedStyle);
+  const styleKey = getBookStyle(resolvedStyle).key;
 
   return `Create a premium children's keepsake book illustration for page ${pageNumber} of ${totalPages}.
 
@@ -521,13 +522,13 @@ Art style: ${styleDesc}
 Requirements:
 - Full page illustration suitable for a children's book
 - No text, captions, logos, watermarks, or written words in the image
-- ${animatedMovie ? "Warm cinematic lighting with polished 3D animated feature-film rendering" : "Warm storybook feeling with textured paper"}
+- Render the whole page in this chosen style only
 - Family-safe and age-appropriate
-- Consistent character design
+- Keep every cast member recognizable as the real person from the reference photos
+- Keep the same faces, hair, clothing cues, and character design consistent across every page of this book
 - Rich detailed background matching the scene described
-- Keep each person recognizable as the real person from the reference photos
-- Create original characters only. Do not copy any existing copyrighted character, studio look, or trademarked design
-- Avoid horror, weapons, and generic anime${animatedMovie ? "" : ", and avoid an overly glossy 3D feature-film look"}`;
+- Create original characters only. Do not copy any existing copyrighted character, artist, studio look, franchise, or trademarked design
+- Avoid horror and weapons${styleKey === "anime-adventure" ? "" : ", and avoid copying any existing animation franchise"}`;
 }
 
 export function buildOpenAIImageRequest(prompt: string): Record<string, unknown> {

@@ -252,10 +252,14 @@ describe("mocked provider SDK calls", () => {
     assert.equal(styleContainsTrademark(illustration), false);
     assert.equal(styleContainsTrademark(story), false);
     for (const style of BOOK_STYLES) {
-      assert.equal(styleContainsTrademark(`${style.title} ${style.description} ${style.prompt}`), false);
+      assert.equal(styleContainsTrademark(`${style.name} ${style.description} ${style.prompt}`), false);
+      const prompt = buildIllustrationPromptForTests("Dad waves from the sky.", style.key, "Mia", "Adventure", 1, 24);
+      assert.match(prompt, /recognizable as the real person/);
+      assert.match(prompt, /consistent across every page/);
+      assert.equal(styleContainsTrademark(prompt), false);
     }
-    assert.ok(BOOK_STYLES.some((style) => style.id === "whimsical"));
-    assert.equal(BOOK_STYLES[0]?.title, "Animated Movie");
+    assert.equal(BOOK_STYLES.length, 8);
+    assert.equal(BOOK_STYLES[0]?.name, "Animated Movie");
   });
 
   test("OpenAI fallbacks use gpt-6.2-sol and gpt-image-2.6-flare without response_format", async () => {

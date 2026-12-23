@@ -1,62 +1,92 @@
 export const DEFAULT_BOOK_STYLE = "animated-movie";
 
 export type BookStyle = {
-  id: string;
-  title: string;
+  key: string;
+  name: string;
   description: string;
-  image: string;
   prompt: string;
+  thumbnail: string;
 };
 
 export const BOOK_STYLES: BookStyle[] = [
   {
-    id: "animated-movie",
-    title: "Animated Movie",
-    description: "Warm, polished 3D animated feature-film cartoon look with expressive eyes, cinematic lighting, and a likeness that still matches the real person.",
-    image: "/images/style-animated-movie.jpg",
-    prompt: "warm polished 3D animated feature-film cartoon, expressive oversized eyes, soft rounded features, cinematic lighting, vibrant colors, appealing exaggerated proportions, original character design, the person stays recognizable from the reference photos",
+    key: "animated-movie",
+    name: "Animated Movie",
+    description: "Warm, polished 3D animated feature-film cartoon with expressive eyes and cinematic lighting.",
+    prompt: "warm polished 3D animated feature-film cartoon, expressive oversized eyes, soft rounded features, cinematic lighting, vibrant colors, appealing exaggerated proportions, original character design",
+    thumbnail: "/images/styles/animated-movie.jpg",
   },
   {
-    id: "classic",
-    title: "Classic Timeless",
-    description: "Elegant leather-bound aesthetic with serif typography.",
-    image: "/images/style-classic.png",
-    prompt: "elegant traditional storybook illustration, loose watercolor and ink, warm colors, detailed backgrounds, classic children's book art",
+    key: "classic-watercolor",
+    name: "Classic Watercolor",
+    description: "Soft storybook watercolor with gentle washes and warm paper texture.",
+    prompt: "soft storybook watercolor illustration, translucent washes, gentle ink lines, warm paper texture, classic children's picture-book art",
+    thumbnail: "/images/styles/classic-watercolor.jpg",
   },
   {
-    id: "whimsical",
-    title: "Playful & Whimsical",
-    description: "Bright colors and fun illustrations perfect for kids.",
-    image: "/images/style-whimsical.png",
-    prompt: "bright colorful storybook illustration, loose watercolor and ink, playful and fun, vibrant colors, cute characters",
+    key: "crayon-pencil",
+    name: "Crayon & Pencil",
+    description: "Hand-drawn kid-art feel with crayon color and pencil lines.",
+    prompt: "hand-drawn crayon and pencil illustration, visible crayon strokes, pencil outlines, charming kid-art feel, warm and playful",
+    thumbnail: "/images/styles/crayon-pencil.jpg",
   },
   {
-    id: "modern",
-    title: "Clean Modern",
-    description: "Minimalist design with bold shapes and ample whitespace.",
-    image: "/images/style-modern.png",
-    prompt: "clean modern children's book illustration, soft textured paper, simple shapes, warm premium keepsake feeling",
+    key: "anime-adventure",
+    name: "Anime Adventure",
+    description: "Japanese animation-inspired art with clean lines, cel shading, and expressive eyes.",
+    prompt: "Japanese animation-inspired illustration, clean ink lines, cel shading, large expressive eyes, vibrant colors, original character design",
+    thumbnail: "/images/styles/anime-adventure.jpg",
   },
   {
-    id: "fantasy",
-    title: "Epic Fantasy",
-    description: "Magical atmosphere with dramatic lighting and detail.",
-    image: "/images/style-fantasy.png",
-    prompt: "magical fantasy children's book illustration, loose watercolor and ink, gentle glow, enchanted atmosphere, family-safe",
+    key: "comic-book-hero",
+    name: "Comic Book Hero",
+    description: "Bold inks, halftone dots, and action-panel energy, especially strong on action pages.",
+    prompt: "comic book illustration, bold black inks, halftone dots, dynamic action composition, bright primary colors, original character design",
+    thumbnail: "/images/styles/comic-book-hero.jpg",
   },
   {
-    id: "family",
-    title: "Family Memories",
-    description: "Warm, nostalgic scrapbook style perfect for real-life adventures.",
-    image: "/images/style-family.png",
-    prompt: "warm watercolor and ink illustration, soft pastel tones, cozy family scenes, nostalgic keepsake feeling, textured paper",
+    key: "paper-cutout",
+    name: "Paper Cutout",
+    description: "Layered paper collage with cut edges and soft shadows between layers.",
+    prompt: "layered paper cutout collage, visible cut paper edges, soft shadows between layers, handmade craft illustration",
+    thumbnail: "/images/styles/paper-cutout.jpg",
+  },
+  {
+    key: "claymation",
+    name: "Claymation",
+    description: "Stop-motion clay look with handmade texture and miniature-set lighting.",
+    prompt: "stop-motion clay animation look, handmade clay texture, fingerprints, miniature set lighting, tactile and warm",
+    thumbnail: "/images/styles/claymation.jpg",
+  },
+  {
+    key: "vintage-storybook",
+    name: "Vintage Storybook",
+    description: "Mid-century picture-book print style with limited inks and warm vintage paper.",
+    prompt: "mid-century picture-book print illustration, limited ink colors, slightly off-register print texture, simple shapes, warm vintage paper",
+    thumbnail: "/images/styles/vintage-storybook.jpg",
   },
 ];
 
-const TRADEMARK_PATTERN = /\b(disney|pixar|dreamworks|illumination|marvel|lucasfilm|dream works)\b/i;
+const LEGACY_STYLE_ALIASES: Record<string, string> = {
+  classic: "classic-watercolor",
+  whimsical: "classic-watercolor",
+  modern: "classic-watercolor",
+  fantasy: "classic-watercolor",
+  family: "vintage-storybook",
+  watercolor: "classic-watercolor",
+};
+
+const TRADEMARK_PATTERN = /\b(disney|pixar|dreamworks|dream works|illumination|marvel|lucasfilm|ghibli|miyazaki|golden books|little golden|dc comics|warner bros|nickelodeon|cartoon network|studio ghibli)\b/i;
+
+export function resolveBookStyleKey(id: string | null | undefined): string {
+  if (!id) return DEFAULT_BOOK_STYLE;
+  if (BOOK_STYLES.some((style) => style.key === id)) return id;
+  return LEGACY_STYLE_ALIASES[id] || DEFAULT_BOOK_STYLE;
+}
 
 export function getBookStyle(id: string | null | undefined): BookStyle {
-  return BOOK_STYLES.find((style) => style.id === id) || BOOK_STYLES[0];
+  const key = resolveBookStyleKey(id);
+  return BOOK_STYLES.find((style) => style.key === key) || BOOK_STYLES[0];
 }
 
 export function illustrationStylePrompt(id: string | null | undefined): string {
@@ -65,4 +95,33 @@ export function illustrationStylePrompt(id: string | null | undefined): string {
 
 export function styleContainsTrademark(value: string): boolean {
   return TRADEMARK_PATTERN.test(value);
+}
+
+export function validateBookStyles(styles: BookStyle[] = BOOK_STYLES): string[] {
+  const errors: string[] = [];
+  const keys = new Set<string>();
+  if (styles.length === 0) errors.push("At least one style is required.");
+  if (!styles.some((style) => style.key === DEFAULT_BOOK_STYLE)) {
+    errors.push(`Default style ${DEFAULT_BOOK_STYLE} is missing.`);
+  }
+  for (const style of styles) {
+    if (!style.key?.trim()) errors.push("Each style needs a key.");
+    if (keys.has(style.key)) errors.push(`Duplicate style key: ${style.key}`);
+    keys.add(style.key);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(style.key || "")) {
+      errors.push(`Style key must be lowercase kebab-case: ${style.key}`);
+    }
+    if (!style.name?.trim()) errors.push(`Style ${style.key} needs a customer name.`);
+    if (!style.description?.trim()) errors.push(`Style ${style.key} needs a one-line description.`);
+    if (style.description?.includes("\n")) errors.push(`Style ${style.key} description must be one line.`);
+    if (!style.prompt?.trim()) errors.push(`Style ${style.key} needs generic prompt text.`);
+    if (!style.thumbnail?.startsWith("/images/styles/")) {
+      errors.push(`Style ${style.key} needs a thumbnail under /images/styles/.`);
+    }
+    const blob = `${style.name} ${style.description} ${style.prompt} ${style.thumbnail}`;
+    if (styleContainsTrademark(blob)) {
+      errors.push(`Style ${style.key} names a studio, artist, franchise, or trademark.`);
+    }
+  }
+  return errors;
 }

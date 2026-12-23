@@ -17,19 +17,19 @@ export function StylePicker({
       <div className="flex gap-3 overflow-x-auto pb-3 mb-5" data-testid="style-thumbnail-strip">
         {BOOK_STYLES.map((style) => (
           <button
-            key={style.id}
+            key={style.key}
             type="button"
-            onClick={() => onSelect(style.id)}
+            onClick={() => onSelect(style.key)}
             className={cn(
               "shrink-0 w-20 rounded-xl border-2 overflow-hidden bg-white text-left",
-              selectedStyle === style.id ? "border-primary ring-2 ring-primary/20" : "border-slate-200 hover:border-slate-300",
+              selectedStyle === style.key ? "border-primary ring-2 ring-primary/20" : "border-slate-200 hover:border-slate-300",
             )}
-            data-testid={`thumb-style-${style.id}`}
-            aria-pressed={selectedStyle === style.id}
-            aria-label={style.title}
+            data-testid={`thumb-style-${style.key}`}
+            aria-pressed={selectedStyle === style.key}
+            aria-label={style.name}
           >
-            <img src={style.image} alt="" className="w-full aspect-[3/4] object-cover bg-slate-100" />
-            <span className="block px-1.5 py-1 text-[10px] font-bold leading-tight">{style.title}</span>
+            <img src={style.thumbnail} alt="" className="w-full aspect-square object-cover bg-slate-100" />
+            <span className="block px-1.5 py-1 text-[10px] font-bold leading-tight">{style.name}</span>
           </button>
         ))}
       </div>
@@ -37,24 +37,24 @@ export function StylePicker({
       <div className={cn("grid gap-4", compact ? "grid-cols-2" : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3")}>
         {BOOK_STYLES.map((style) => (
           <button
-            key={style.id}
+            key={style.key}
             type="button"
-            onClick={() => onSelect(style.id)}
-            data-testid={`card-style-${style.id}`}
+            onClick={() => onSelect(style.key)}
+            data-testid={`card-style-${style.key}`}
             className={cn(
               "group text-left rounded-xl border-2 overflow-hidden transition-all duration-300 relative bg-white",
-              selectedStyle === style.id
+              selectedStyle === style.key
                 ? "border-primary ring-4 ring-primary/10 shadow-xl"
                 : "border-transparent hover:border-slate-200 hover:shadow-lg shadow-sm",
             )}
           >
-            <div className={cn("relative overflow-hidden bg-slate-100", compact ? "aspect-[4/3]" : "aspect-[2/3]")}>
+            <div className="relative overflow-hidden bg-slate-100 aspect-square">
               <img
-                src={style.image}
-                alt={style.title}
+                src={style.thumbnail}
+                alt={style.name}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              {selectedStyle === style.id && (
+              {selectedStyle === style.key && (
                 <div className="absolute inset-0 bg-primary/20 flex items-center justify-center backdrop-blur-[1px]">
                   <div className="bg-white rounded-full p-2 shadow-lg">
                     <Check className="w-6 h-6 text-primary" strokeWidth={3} />
@@ -64,7 +64,7 @@ export function StylePicker({
             </div>
             <div className="p-4">
               <h3 className="font-heading font-semibold text-lg mb-1 group-hover:text-primary transition-colors">
-                {style.title}
+                {style.name}
               </h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 {style.description}

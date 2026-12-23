@@ -7,6 +7,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { getBookStyle } from "@shared/bookStyles";
 
 interface Draft {
   id: string;
@@ -382,7 +383,7 @@ export default function Profile() {
                       </div>
                       <div className="flex-1">
                         <h3 className="font-heading font-bold">{book.title}</h3>
-                        <p className="text-xs text-muted-foreground">{book.theme} · {book.style}</p>
+                        <p className="text-xs text-muted-foreground">{book.theme} · {getBookStyle(book.style).name}</p>
                       </div>
                     </div>
                     <p className="text-sm text-muted-foreground mb-3">{book.pages?.length || 0} pages</p>

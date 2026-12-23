@@ -52,7 +52,7 @@ export default function Create() {
     const styleParam = params.get("style");
     const peopleParam = params.get("people");
     if (styleParam) {
-      setSelectedStyle(getBookStyle(styleParam).id);
+      setSelectedStyle(getBookStyle(styleParam).key);
     }
 
     if (peopleParam && user) {
@@ -78,7 +78,7 @@ export default function Create() {
             selectedStyle: example.style,
             interviewAnswers: { dedication: example.dedication, templateSummary: example.summary },
           });
-          setSelectedStyle(styleParam ? getBookStyle(styleParam).id : example.style);
+          setSelectedStyle(styleParam ? getBookStyle(styleParam).key : getBookStyle(example.style).key);
         })
         .catch(() => {});
     }
@@ -157,24 +157,27 @@ export default function Create() {
           selectedStyle,
           step,
           progress: step === "chat" ? 30 : step === "style" ? 60 : 90,
-          interviewAnswers: {
-            ...(draftData.interviewAnswers || {}),
-            coverSubject: draftData.coverSubject,
-            coverMood: draftData.coverMood,
-            coverSetting: draftData.coverSetting,
-            selectedCoverOption,
-          },
+          interviewAnswers: Object.fromEntries(
+            Object.entries({
+              ...(draftData.interviewAnswers || {}),
+              coverSubject: draftData.coverSubject,
+              coverMood: draftData.coverMood,
+              coverSetting: draftData.coverSetting,
+              selectedCoverOption,
+            }).filter(([, value]) => typeof value === "string"),
+          ),
           messages: draftData.messages || [],
           photos: draftData.photos || [],
         };
 
         if (draftId) {
-          await fetch(`/api/drafts/${draftId}`, {
+          const res = await fetch(`/api/drafts/${draftId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
             credentials: "include",
           });
+          if (!res.ok) throw new Error("Draft save failed");
         } else {
           const res = await fetch("/api/drafts", {
             method: "POST",
@@ -182,6 +185,7 @@ export default function Create() {
             body: JSON.stringify(body),
             credentials: "include",
           });
+          if (!res.ok) throw new Error("Draft save failed");
           const created = await res.json();
           setDraftId(created.id);
         }

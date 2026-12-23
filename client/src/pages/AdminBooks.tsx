@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/AdminLayout";
+import { getBookStyle } from "@shared/bookStyles";
 
 export default function AdminBooks() {
   const [books, setBooks] = useState<any[]>([]);
@@ -24,6 +25,7 @@ export default function AdminBooks() {
             <tr>
               <th className="p-3">Book</th>
               <th className="p-3">Customer</th>
+              <th className="p-3">Style</th>
               <th className="p-3">Pages</th>
               <th className="p-3">Preview</th>
             </tr>
@@ -33,6 +35,7 @@ export default function AdminBooks() {
               <tr key={book.id} className="border-t">
                 <td className="p-3">{book.title}</td>
                 <td className="p-3">{book.customer.email}</td>
+                <td className="p-3">{getBookStyle(book.style).name}</td>
                 <td className="p-3">{book.pageCount}</td>
                 <td className="p-3"><Link href={book.previewUrl} className="text-primary underline">Preview</Link></td>
               </tr>

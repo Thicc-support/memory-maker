@@ -11,6 +11,7 @@ import {
 } from "./bookImages";
 import { assertSafeObjectKey, getObjectStorage } from "./objectStorage";
 import { storage } from "./storage";
+import { getBookStyle } from "@shared/bookStyles";
 
 export const PDF_PAGE_WIDTH = 612;
 export const PDF_PAGE_HEIGHT = 792;
@@ -196,7 +197,7 @@ function drawCoverPage(doc: PDFKit.PDFDocument, book: PdfBook, coverImage: Buffe
     cursorY = doc.y + 8;
   }
 
-  const meta = [book.theme, book.style].filter(Boolean).join("  ·  ");
+  const meta = [book.theme, book.style ? getBookStyle(book.style).name : null].filter(Boolean).join("  ·  ");
   if (meta) {
     doc.font("Times-Roman").fontSize(12).fillColor("#6b5b4b").text(meta, PAGE_MARGIN, cursorY, {
       width: PDF_PAGE_WIDTH - PAGE_MARGIN * 2,

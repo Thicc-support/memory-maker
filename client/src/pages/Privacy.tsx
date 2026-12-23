@@ -15,6 +15,7 @@ export default function Privacy() {
             <ul className="list-disc pl-6 space-y-1">
               <li><strong>Account information:</strong> name, email, hashed password.</li>
               <li><strong>Story content:</strong> answers to story interview questions, character details, photos you upload.</li>
+              <li><strong>Photo choice:</strong> at upload you choose whether reference photos are deleted after illustrations are made, or saved privately to your account. We record that choice and the time you made it.</li>
               <li><strong>Order data:</strong> books you create, formats purchased, shipping address (for physical orders), and a Stripe customer ID. We do <em>not</em> store full credit card numbers — Stripe handles all payment data.</li>
               <li><strong>Usage data:</strong> basic logs needed to operate the Service (timestamps, IP address, requests).</li>
             </ul>

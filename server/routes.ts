@@ -36,6 +36,8 @@ import { loadBookPageImage, persistGeneratedIllustration, presentBook } from "./
 import { randomBytes } from "crypto";
 import { EXAMPLE_BOOKS, OCCASIONS, examplesForOccasion, getExampleBook } from "@shared/examples";
 import { quoteBookOrder } from "./pricing";
+import { signSavedPhotoUrl, verifySavedPhotoSignature } from "./savedPhotoUrls";
+import { deleteReferenceImageBlob } from "./uploads";
 import {
   canDownloadBookPdf,
   canDownloadBooklet,
@@ -443,6 +445,83 @@ export async function registerRoutes(
     } catch (err) { next(err); }
   });
 
+  app.patch("/api/uploads/:id/retention", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const uploadId = routeParam(req, "id");
+      const retention = req.body?.retention === "save" ? "save" : "delete";
+      const personLabel = typeof req.body?.personLabel === "string" ? req.body.personLabel.slice(0, 120) : null;
+      const updated = await storage.updateUploadRetention(uploadId, req.user!.id, {
+        retention,
+        consentAt: new Date(),
+        personLabel,
+      });
+      if (!updated) return res.status(404).json({ message: "Photo not found" });
+      res.json({
+        id: updated.id,
+        retention: updated.retention,
+        consentAt: updated.consentAt,
+        personLabel: updated.personLabel,
+      });
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/saved-photos", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const saved = (await storage.getUploadsByUser(req.user!.id)).filter((upload) => upload.retention === "save");
+      res.json(saved.map((upload) => ({
+        id: upload.id,
+        personLabel: upload.personLabel || upload.filename,
+        consentAt: upload.consentAt,
+        image: signSavedPhotoUrl(upload.id, req.user!.id),
+      })));
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/saved-photos/:id/image", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const uploadId = routeParam(req, "id");
+      const userId = String(req.query.uid || "");
+      const expires = String(req.query.expires || "");
+      const sig = String(req.query.sig || "");
+      if (!verifySavedPhotoSignature(uploadId, userId, expires, sig)) {
+        return res.status(403).json({ message: "Signed photo link is invalid or expired" });
+      }
+      const uploadRecord = await storage.getUpload(uploadId);
+      if (!uploadRecord || uploadRecord.userId !== userId || uploadRecord.retention !== "save") {
+        return res.status(404).json({ message: "Photo not found" });
+      }
+      const bytes = await readReferenceImageBlob(uploadRecord.path);
+      if (!bytes) return res.status(404).json({ message: "Photo not found" });
+      res.setHeader("Content-Type", uploadRecord.mimeType);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(bytes);
+    } catch (err) { next(err); }
+  });
+
+  app.delete("/api/saved-photos", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const saved = (await storage.getUploadsByUser(req.user!.id)).filter((upload) => upload.retention === "save");
+      for (const upload of saved) {
+        const claimed = await storage.claimUpload(upload.id, req.user!.id);
+        if (claimed) await deleteReferenceImageBlob(claimed.path);
+      }
+      res.json({ deleted: saved.length });
+    } catch (err) { next(err); }
+  });
+
+  app.delete("/api/account", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const owned = await storage.getUploadsByUser(req.user!.id);
+      for (const upload of owned) {
+        await deleteReferenceImageBlob(upload.path);
+      }
+      await storage.deleteUserAccount(req.user!.id);
+      req.logout?.(() => {});
+      res.json({ message: "Account deleted" });
+    } catch (err) { next(err); }
+  });
+
   app.delete("/api/uploads/:id", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const uploadId = routeParam(req, "id");
@@ -484,6 +563,9 @@ export async function registerRoutes(
         }
       }
 
+      const retention = req.body?.retention === "save" ? "save" : "delete";
+      const personLabel = typeof req.body?.personLabel === "string" ? req.body.personLabel.slice(0, 120) : null;
+      const consentAt = new Date();
       const results = [];
       for (const { file, mimeType } of validated) {
         const uploadRecord = await storage.createUpload({
@@ -492,6 +574,9 @@ export async function registerRoutes(
           path: file.filename,
           mimeType,
           size: file.size,
+          retention,
+          consentAt,
+          personLabel,
         });
         const objectKey = referenceObjectKey(req.user!.id, uploadRecord.id, mimeType);
         const diskPath = resolveUploadDiskPath(file.filename);
@@ -505,7 +590,10 @@ export async function registerRoutes(
         await unlinkUploadedFile(file.filename);
         results.push({
           ...uploadRecord,
-          path: publicUploadPath(uploadRecord.id),
+          retention,
+          consentAt,
+          personLabel,
+          path: retention === "save" ? signSavedPhotoUrl(uploadRecord.id, req.user!.id) : publicUploadPath(uploadRecord.id),
         });
       }
 

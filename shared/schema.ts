@@ -175,6 +175,9 @@ export const uploads = pgTable("uploads", {
   path: text("path").notNull(),
   mimeType: text("mime_type").notNull(),
   size: integer("size").notNull(),
+  retention: text("retention").notNull().default("delete"),
+  consentAt: timestamp("consent_at"),
+  personLabel: text("person_label"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

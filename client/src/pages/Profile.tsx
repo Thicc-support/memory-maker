@@ -78,6 +78,7 @@ export default function Profile() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [editingProfile, setEditingProfile] = useState<StoryProfile | null>(null);
   const [showNewProfile, setShowNewProfile] = useState(false);
+  const [savedPhotos, setSavedPhotos] = useState<Array<{ id: string; personLabel: string; image: string }>>([]);
   const [profileForm, setProfileForm] = useState({ name: "", relationship: "", age: "", personality: "", appearance: "", interests: "", catchphrases: "" });
   const { toast } = useToast();
 
@@ -102,6 +103,10 @@ export default function Profile() {
     fetch("/api/story-profiles", { credentials: "include" })
       .then(r => r.json())
       .then(setStoryProfiles)
+      .catch(() => {});
+    fetch("/api/saved-photos", { credentials: "include" })
+      .then(r => r.ok ? r.json() : [])
+      .then(setSavedPhotos)
       .catch(() => {});
   };
 
@@ -289,6 +294,41 @@ export default function Profile() {
             </div>
           </div>
         )}
+
+        <section className="bg-white rounded-2xl border border-border p-6 mb-8">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 className="font-heading text-xl font-bold">Saved people</h2>
+              <p className="text-sm text-muted-foreground">Private photos you chose to keep for future books.</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="rounded-full" onClick={async () => {
+                await fetch("/api/saved-photos", { method: "DELETE", credentials: "include" });
+                setSavedPhotos([]);
+              }}>Delete all saved photos</Button>
+              <Button variant="outline" className="rounded-full" onClick={async () => {
+                await fetch("/api/account", { method: "DELETE", credentials: "include" });
+                setLocation("/");
+              }}>Delete account</Button>
+            </div>
+          </div>
+          {savedPhotos.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No saved photos.</p>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {savedPhotos.map((photo) => (
+                <div key={photo.id} className="border rounded-xl p-2">
+                  <img src={photo.image} alt="" className="w-full aspect-square object-cover rounded-lg" />
+                  <p className="text-sm font-bold mt-2">{photo.personLabel}</p>
+                  <Button size="sm" variant="ghost" onClick={async () => {
+                    await fetch(`/api/uploads/${photo.id}`, { method: "DELETE", credentials: "include" });
+                    setSavedPhotos((prev) => prev.filter((item) => item.id !== photo.id));
+                  }}>Delete</Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         <Tabs defaultValue="books" className="w-full">
           <TabsList className="grid w-full max-w-2xl grid-cols-5 mb-8 bg-white border border-border p-1 rounded-full mx-auto md:mx-0">

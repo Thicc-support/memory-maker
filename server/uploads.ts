@@ -241,6 +241,9 @@ export async function consumeReferenceImages(
 ): Promise<Upload[]> {
   const consumed: Upload[] = [];
   for (const uploadId of uploadIds) {
+    const existing = await store.getUpload(uploadId);
+    if (!existing || existing.userId !== userId) continue;
+    if (existing.retention === "save") continue;
     const claimed = await consumeReferenceImage(store, uploadId, userId);
     if (claimed) {
       consumed.push(claimed);

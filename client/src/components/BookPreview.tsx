@@ -351,7 +351,7 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
 
       <div className="mt-12 bg-white p-8 rounded-2xl shadow-lg border border-border">
         <p className="font-bold text-lg">Preview every page before you buy</p>
-        <p className="text-sm text-muted-foreground mt-1 mb-6">Reference photos are permanently deleted right after your illustrations are made.</p>
+        <p className="text-sm text-muted-foreground mt-1 mb-6">Your photos, your choice: delete them right after your book is made, or save them privately to make more books.</p>
         <h3 className="font-bold text-xl mb-6">Choose your edition</h3>
         <FormatSelector selected={format} onChange={setFormat} />
 

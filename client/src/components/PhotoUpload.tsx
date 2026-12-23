@@ -1,5 +1,5 @@
 import { Upload, X, Loader2 } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 
 interface PhotoUploadProps {
   label: string;
@@ -9,9 +9,20 @@ interface PhotoUploadProps {
 
 export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadProps) {
   const [files, setFiles] = useState<string[]>([]);
+  const [uploadIds, setUploadIds] = useState<string[]>([]);
+  const [retention, setRetention] = useState<"delete" | "save">("delete");
+  const [personLabel, setPersonLabel] = useState("");
+  const [saved, setSaved] = useState<Array<{ id: string; personLabel: string; image: string }>>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetch("/api/saved-photos", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then(setSaved)
+      .catch(() => setSaved([]));
+  }, []);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = e.target.files;
@@ -20,6 +31,8 @@ export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadP
     setUploading(true);
     setError(null);
     const formData = new FormData();
+    formData.append("retention", retention);
+    if (personLabel.trim()) formData.append("personLabel", personLabel.trim());
     for (let i = 0; i < selectedFiles.length; i++) {
       formData.append("photos", selectedFiles[i]);
     }
@@ -36,6 +49,7 @@ export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadP
         const urls = uploads.map((u: any) => u.path);
         const newFiles = [...files, ...urls];
         setFiles(newFiles);
+        setUploadIds((prev) => [...prev, ...uploads.map((u: any) => u.id)]);
         onPhotosChange?.(newFiles);
       } else {
         const data = await res.json().catch(() => null);
@@ -84,6 +98,70 @@ export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadP
         <p className="text-xs text-muted-foreground">{description}</p>
         {error && <p className="text-xs text-destructive mt-1">{error}</p>}
       </div>
+
+      <fieldset className="mb-3 space-y-2">
+        <legend className="text-xs font-bold mb-1">What should happen to these photos?</legend>
+        <label className="flex gap-2 text-xs items-start">
+          <input type="radio" name="photo-retention" checked={retention === "delete"} onChange={() => setRetention("delete")} />
+          <span>Delete my photos right after my illustrations are made</span>
+        </label>
+        <label className="flex gap-2 text-xs items-start">
+          <input type="radio" name="photo-retention" checked={retention === "save"} onChange={() => setRetention("save")} />
+          <span>Save my photos to my account so I can make more books without re-uploading</span>
+        </label>
+        {retention === "save" && (
+          <input
+            value={personLabel}
+            onChange={(event) => setPersonLabel(event.target.value)}
+            placeholder="Name or label for this person"
+            className="w-full border rounded-md px-2 py-1 text-xs"
+          />
+        )}
+        {uploadIds.length > 0 && (
+          <button
+            type="button"
+            className="text-xs underline"
+            onClick={async () => {
+              const next = retention === "delete" ? "save" : "delete";
+              setRetention(next);
+              await Promise.all(uploadIds.map((id) => fetch(`/api/uploads/${id}/retention`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ retention: next, personLabel }),
+              })));
+            }}
+          >
+            Switch this book's photo choice before generation
+          </button>
+        )}
+      </fieldset>
+
+      {saved.length > 0 && (
+        <div className="mb-3">
+          <p className="text-xs font-bold mb-2">Saved people</p>
+          <div className="flex flex-wrap gap-2">
+            {saved.map((person) => (
+              <button
+                key={person.id}
+                type="button"
+                className="border rounded-lg p-1 text-xs"
+                onClick={() => {
+                  const url = `/api/uploads/${person.id}`;
+                  if (files.includes(url)) return;
+                  const next = [...files, url];
+                  setFiles(next);
+                  setUploadIds((prev) => [...prev, person.id]);
+                  onPhotosChange?.(next);
+                }}
+              >
+                <img src={person.image} alt="" className="w-12 h-12 object-cover rounded" />
+                <span>{person.personLabel}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
         {files.map((url, i) => (

@@ -17,7 +17,7 @@ export default function AdminBooks() {
 
   return (
     <AdminLayout>
-      <p className="text-sm text-muted-foreground mb-4">Reference photos are deleted after illustration and are never shown here.</p>
+      <p className="text-sm text-muted-foreground mb-4">Saved reference photos stay private to the customer and are never shown here.</p>
       <div className="bg-white rounded-2xl border overflow-hidden mb-8">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left">

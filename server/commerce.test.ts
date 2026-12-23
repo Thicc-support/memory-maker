@@ -168,4 +168,118 @@ describe("share links and reference photo deletion", () => {
     const missing = await fetch(`${baseUrl}/api/uploads/${uploads[0].id}`, { headers: { Cookie: cookie } });
     assert.equal(missing.status, 404);
   });
+
+  test("saved photos stay private, survive generation, and can be deleted", async () => {
+    const email = `saved-${Date.now()}@example.com`;
+    const registered = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, name: "Saved", password: "password123" }),
+    });
+    const cookie = cookieHeader(registered);
+    const form = new FormData();
+    form.append("retention", "save");
+    form.append("personLabel", "Grandpa Luis");
+    form.append("photos", new Blob([TINY_PNG], { type: "image/png" }), "ref.png");
+    const uploaded = await fetch(`${baseUrl}/api/uploads`, { method: "POST", headers: { Cookie: cookie }, body: form });
+    assert.equal(uploaded.status, 201);
+    const uploads = await uploaded.json() as Array<{ id: string; retention: string; consentAt: string; path: string }>;
+    assert.equal(uploads[0].retention, "save");
+    assert.ok(uploads[0].consentAt);
+
+    const generated = await fetch(`${baseUrl}/api/generate/book`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        recipientName: "Noah",
+        recipientAge: "5",
+        bookLength: "24 pages",
+        photos: [`/api/uploads/${uploads[0].id}`],
+      }),
+    });
+    const { jobId } = await generated.json() as { jobId: string };
+    const start = Date.now();
+    let status = "";
+    while (Date.now() - start < 20000) {
+      const job = await fetch(`${baseUrl}/api/generation-jobs/${jobId}`, { headers: { Cookie: cookie } });
+      status = (await job.json() as { status: string }).status;
+      if (status === "completed" || status === "failed") break;
+      await delay(250);
+    }
+    assert.equal(status, "completed");
+
+    const listed = await fetch(`${baseUrl}/api/saved-photos`, { headers: { Cookie: cookie } });
+    const saved = await listed.json() as Array<{ id: string; image: string; personLabel: string }>;
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].personLabel, "Grandpa Luis");
+    assert.match(saved[0].image, /sig=/);
+
+    const signed = await fetch(`${baseUrl}${saved[0].image}`);
+    assert.equal(signed.status, 200);
+    const unsigned = await fetch(`${baseUrl}/api/saved-photos/${uploads[0].id}/image`);
+    assert.equal(unsigned.status, 403);
+
+    const other = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: `other-${Date.now()}@example.com`, name: "Other", password: "password123" }),
+    });
+    const otherCookie = cookieHeader(other);
+    const otherList = await fetch(`${baseUrl}/api/saved-photos`, { headers: { Cookie: otherCookie } });
+    assert.deepEqual(await otherList.json(), []);
+    const stolen = await fetch(`${baseUrl}/api/uploads/${uploads[0].id}`, { headers: { Cookie: otherCookie } });
+    assert.equal(stolen.status, 403);
+
+    const adminDenied = await fetch(`${baseUrl}/api/admin/books`, { headers: { Cookie: cookie } });
+    assert.equal(adminDenied.status, 403);
+
+    const removed = await fetch(`${baseUrl}/api/uploads/${uploads[0].id}`, { method: "DELETE", headers: { Cookie: cookie } });
+    assert.equal(removed.status, 200);
+    const afterDelete = await fetch(`${baseUrl}/api/saved-photos`, { headers: { Cookie: cookie } });
+    assert.deepEqual(await afterDelete.json(), []);
+  });
+
+  test("a second consume call cannot delete the same photo twice", async () => {
+    const { consumeReferenceImages } = await import("./uploads");
+    const { storage } = await import("./storage");
+    const email = `race-${Date.now()}@example.com`;
+    const registered = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, name: "Race", password: "password123" }),
+    });
+    const user = await registered.json() as { id: string };
+    const cookie = cookieHeader(registered);
+    const form = new FormData();
+    form.append("photos", new Blob([TINY_PNG], { type: "image/png" }), "ref.png");
+    const uploaded = await fetch(`${baseUrl}/api/uploads`, { method: "POST", headers: { Cookie: cookie }, body: form });
+    const uploads = await uploaded.json() as Array<{ id: string }>;
+    const [first, second] = await Promise.all([
+      consumeReferenceImages(storage, [uploads[0].id], user.id),
+      consumeReferenceImages(storage, [uploads[0].id], user.id),
+    ]);
+    assert.equal(first.length + second.length, 1);
+    const missing = await fetch(`${baseUrl}/api/uploads/${uploads[0].id}`, { headers: { Cookie: cookie } });
+    assert.equal(missing.status, 404);
+  });
+
+  test("deleting an account removes saved photos", async () => {
+    const email = `gone-${Date.now()}@example.com`;
+    const registered = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, name: "Gone", password: "password123" }),
+    });
+    const cookie = cookieHeader(registered);
+    const form = new FormData();
+    form.append("retention", "save");
+    form.append("personLabel", "Aunt May");
+    form.append("photos", new Blob([TINY_PNG], { type: "image/png" }), "ref.png");
+    const uploaded = await fetch(`${baseUrl}/api/uploads`, { method: "POST", headers: { Cookie: cookie }, body: form });
+    const uploads = await uploaded.json() as Array<{ id: string }>;
+    const deleted = await fetch(`${baseUrl}/api/account`, { method: "DELETE", headers: { Cookie: cookie } });
+    assert.equal(deleted.status, 200);
+    const row = await pool.query(`SELECT id FROM uploads WHERE id = $1`, [uploads[0].id]);
+    assert.equal(row.rowCount, 0);
+  });
 });

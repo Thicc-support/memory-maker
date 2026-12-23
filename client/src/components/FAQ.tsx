@@ -54,7 +54,7 @@ export function FAQ() {
         <AccordionItem value="item-photos-deleted">
           <AccordionTrigger className="text-lg font-bold">What happens to reference photos?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            Reference photos are permanently deleted right after your illustrations are made. If illustration fails, the photos are deleted then too. Unused uploads are also removed after a short safety window.
+            Your photos, your choice. You can delete them right after your book is made, or save them privately to your account to make more books. Saved photos stay private, and you can delete any of them, or all of them, from your account.
           </AccordionContent>
         </AccordionItem>
 

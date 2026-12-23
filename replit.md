@@ -103,6 +103,7 @@ All routes (except auth and webhook) require authentication via `requireAuth` mi
 
 ### Pages
 - `/` Home, `/create`, `/profile`, `/book/:id`, `/pricing`, `/terms`, `/privacy`, `/refund`, `/order/success`
+- `/admin`, `/admin/orders`, `/admin/print-review`, `/admin/fulfillment`, `/admin/customers`, `/admin/books` — admin dashboard, allowlisted by `ADMIN_EMAILS`
 
 ### AI Memory System
 - Story profiles store character details (personality, appearance, interests) and accumulate story history across books
@@ -153,7 +154,7 @@ All routes (except auth and webhook) require authentication via `requireAuth` mi
 - `APP_PUBLIC_URL` — Public HTTPS origin for RPI webhooks and local print-asset URLs
 - `RPI_AUTH_HEADER` — RPI Print Authorization Header from the dashboard (includes `Basic`)
 - `RPI_WEBHOOK_SECRET` — RPI Print webhook HMAC secret
-- `OWNER_EMAIL` — Owner account email for `/admin/print-review`
+- `ADMIN_EMAILS` — Comma-separated admin emails for `/admin`. `OWNER_EMAIL` is also accepted.
 - `RPI_AUTO_SUBMIT` — Set `true` to skip owner review and submit paid print orders automatically
 - `RPI_SOFTCOVER_SKU` / `RPI_HARDCOVER_SKU` — Optional manufacturing SKU overrides
 - `PRINT_ASSET_URL_TTL_SECONDS` — Signed print PDF lifetime (default 7 days)

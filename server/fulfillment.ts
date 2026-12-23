@@ -165,6 +165,26 @@ export async function rejectPhysicalOrder(orderId: string, note: string): Promis
   });
 }
 
+export async function retryPhysicalOrder(orderId: string): Promise<Order | undefined> {
+  const order = await storage.getOrder(orderId);
+  if (!order) return undefined;
+  if (!isPhysicalOrder(order) || order.status !== "paid") {
+    throw new Error("Only paid physical orders can be retried");
+  }
+  if (order.rpiCustomerOrderId) {
+    return refreshRpiOrderStatus(order);
+  }
+  if (order.fulfillmentStatus !== "failed") {
+    throw new Error("Only failed print orders that have not been submitted can be retried");
+  }
+  await storage.updateOrder(order.id, {
+    fulfillmentStatus: "queued",
+    printError: null,
+    fulfillmentUpdatedAt: new Date(),
+  });
+  return markPhysicalOrderPaid(order.id);
+}
+
 export async function fulfillPhysicalOrder(
   orderId: string,
   options?: { allowReview?: boolean; client?: RpiClientOptions },

@@ -12,8 +12,9 @@ import {
   rejectPhysicalOrder,
   rpiAutoSubmitEnabled,
 } from "./fulfillment";
-import { isOwnerUser } from "./owner";
+import { isAdminUser } from "./owner";
 import { getObjectStorage } from "./objectStorage";
+import { registerAdminRoutes } from "./adminRoutes";
 import {
   parseBody,
   draftWriteSchema,
@@ -121,6 +122,7 @@ export async function registerRoutes(
   registerStripeRoutes(app);
   registerRpiWebhook(app);
   registerPrintAssetRoutes(app);
+  registerAdminRoutes(app);
   startGenerationWorker();
 
   // User photos are never served as public static files. Any leftover /uploads
@@ -791,8 +793,8 @@ export async function registerRoutes(
     if (!req.isAuthenticated || !req.isAuthenticated()) {
       return res.status(401).json({ message: "Not authenticated" });
     }
-    if (!isOwnerUser(req.user as { email?: string })) {
-      return res.status(403).json({ message: "Owner access required" });
+    if (!isAdminUser(req.user as { email?: string })) {
+      return res.status(403).json({ message: "Admin access required" });
     }
     next();
   }

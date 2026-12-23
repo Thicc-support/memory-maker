@@ -69,9 +69,9 @@ export function Navbar() {
                 <DropdownMenuItem onClick={() => setLocation("/profile")}>
                   My Books
                 </DropdownMenuItem>
-                {user.isOwner && (
-                  <DropdownMenuItem onClick={() => setLocation("/admin/print-review")}>
-                    Print review
+                {(user.isOwner || user.isAdmin) && (
+                  <DropdownMenuItem onClick={() => setLocation("/admin")}>
+                    Admin dashboard
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />

@@ -3,12 +3,13 @@ import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Check, Sparkles, BookOpen, Crown } from "lucide-react";
 import { useLocation } from "wouter";
+import { BOOK_PRICES, formatUsd } from "@shared/pricing";
 
 const individual = [
   {
     id: "digital",
     name: "Digital Keepsake",
-    price: "$19.99",
+    price: formatUsd(BOOK_PRICES.digital.amount),
     icon: BookOpen,
     desc: "Best way to launch and share quickly",
     features: [
@@ -23,7 +24,7 @@ const individual = [
   {
     id: "softcover",
     name: "Softcover Keepsake",
-    price: "$39.99",
+    price: formatUsd(BOOK_PRICES.softcover.amount),
     icon: Sparkles,
     desc: "A gift-ready printed family story",
     features: [
@@ -38,7 +39,7 @@ const individual = [
   {
     id: "hardcover",
     name: "Hardcover Keepsake",
-    price: "$59.99",
+    price: formatUsd(BOOK_PRICES.hardcover.amount),
     icon: Crown,
     desc: "Premium family legacy gift",
     features: [

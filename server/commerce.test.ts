@@ -50,6 +50,7 @@ describe("pricing quotes", () => {
   });
 });
 
+
 describe("example books", () => {
   test("sample stories match their page counts and stay fictional", () => {
     assert.ok(EXAMPLE_BOOKS.length >= 4);
@@ -113,6 +114,17 @@ describe("share links and reference photo deletion", () => {
   after(async () => {
     child.kill("SIGTERM");
     await pool.end().catch(() => {});
+  });
+
+  test("public pricing endpoint returns config prices and print timing", async () => {
+    const res = await fetch(`${baseUrl}/api/pricing`);
+    assert.equal(res.status, 200);
+    const body = await res.json() as { digital: number; softcover: number; hardcover: number; extraCopyDiscountPercent: number; printTiming: string };
+    assert.equal(body.digital, 1999);
+    assert.equal(body.softcover, 3999);
+    assert.equal(body.hardcover, 5999);
+    assert.equal(body.extraCopyDiscountPercent, 25);
+    assert.match(body.printTiming, /4 business days/);
   });
 
   test("owners can create and revoke a view-only share link", async () => {

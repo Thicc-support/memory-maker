@@ -4,14 +4,15 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { BOOK_PRICES, formatUsd } from "@shared/pricing";
 
-export function FAQ() {
+export function FAQ({ compact = false }: { compact?: boolean }) {
   return (
-    <section className="py-24 container mx-auto px-6 max-w-4xl">
-      <div className="text-center mb-16">
-        <h2 className="font-heading text-4xl font-bold mb-4 text-primary-foreground">Frequently Asked Questions</h2>
+    <section className="py-14 md:py-20 container mx-auto px-4 sm:px-6 max-w-4xl">
+      <div className="text-center mb-10">
+        <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3 text-primary-foreground">Frequently asked questions</h2>
         <p className="text-muted-foreground text-lg">
-          Everything you need to know about creating a family storybook keepsake.
+          {compact ? "A few answers before you start." : "Everything you need to know about creating a family storybook keepsake."}
         </p>
       </div>
 
@@ -23,26 +24,30 @@ export function FAQ() {
           </AccordionContent>
         </AccordionItem>
 
+        {!compact && (
         <AccordionItem value="item-2">
           <AccordionTrigger className="text-lg font-bold">Do I need photos?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
             No. Photos are optional. If you upload them, they help with people, places, uniforms, pets, homes, trips, and meaningful objects. You can still create a book from written memories alone.
           </AccordionContent>
         </AccordionItem>
+        )}
 
         <AccordionItem value="item-3">
           <AccordionTrigger className="text-lg font-bold">How much does it cost?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            Digital keepsake books are $19.99. Printed softcover keepsakes are $39.99, and premium hardcover keepsakes are $59.99. Printed books are reviewed before printing and ship to addresses in the United States and Canada.
+            Digital books are {formatUsd(BOOK_PRICES.digital.amount)}. Softcover is {formatUsd(BOOK_PRICES.softcover.amount)}, and hardcover is {formatUsd(BOOK_PRICES.hardcover.amount)}. Printed books are reviewed before printing and ship to addresses in the United States and Canada.
           </AccordionContent>
         </AccordionItem>
 
+        {!compact && (
         <AccordionItem value="item-4">
           <AccordionTrigger className="text-lg font-bold">Do I get to choose the title and cover?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
             Yes. You can choose from suggested titles or write your own, then pick the cover direction and illustration style before generating the book. The style is saved with that book.
           </AccordionContent>
         </AccordionItem>
+        )}
 
         <AccordionItem value="item-5">
           <AccordionTrigger className="text-lg font-bold">Do I get to preview the book?</AccordionTrigger>
@@ -58,12 +63,14 @@ export function FAQ() {
           </AccordionContent>
         </AccordionItem>
 
+        {!compact && (
         <AccordionItem value="item-6">
           <AccordionTrigger className="text-lg font-bold">Are my photos and family details safe?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
             Your private family details are used to create your book. We do not sell your information, and private uploads should only be used for your own book experience.
           </AccordionContent>
         </AccordionItem>
+        )}
       </Accordion>
     </section>
   );

@@ -1,10 +1,11 @@
-import { BOOK_PRICES } from "./stripe";
+import { BOOK_PRICES, DEFAULT_EXTRA_COPY_DISCOUNT_PERCENT } from "@shared/pricing";
 
 export type BookFormat = keyof typeof BOOK_PRICES;
+export { BOOK_PRICES };
 
 export function extraCopyDiscountPercent(env: NodeJS.ProcessEnv = process.env): number {
   const parsed = Number(env.EXTRA_COPY_DISCOUNT_PERCENT);
-  if (!Number.isFinite(parsed)) return 25;
+  if (!Number.isFinite(parsed)) return DEFAULT_EXTRA_COPY_DISCOUNT_PERCENT;
   return Math.min(90, Math.max(0, parsed));
 }
 

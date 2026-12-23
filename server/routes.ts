@@ -15,6 +15,8 @@ import {
 import { isAdminUser } from "./owner";
 import { getObjectStorage } from "./objectStorage";
 import { resolveBookStyleKey } from "@shared/bookStyles";
+import { extraCopyDiscountPercent } from "./pricing";
+import { PRINT_TIMING_COPY } from "@shared/printTiming";
 import { registerAdminRoutes } from "./adminRoutes";
 import {
   parseBody,
@@ -1200,6 +1202,16 @@ export async function registerRoutes(
       await storage.updateUser(req.user!.id, { password: newHash });
       res.json({ message: "Password updated successfully" });
     } catch (err) { next(err); }
+  });
+
+  app.get("/api/pricing", (_req: Request, res: Response) => {
+    res.json({
+      digital: BOOK_PRICES.digital.amount,
+      softcover: BOOK_PRICES.softcover.amount,
+      hardcover: BOOK_PRICES.hardcover.amount,
+      extraCopyDiscountPercent: extraCopyDiscountPercent(),
+      printTiming: PRINT_TIMING_COPY,
+    });
   });
 
   app.get("/api/examples", (_req: Request, res: Response) => {

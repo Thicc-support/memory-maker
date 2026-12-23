@@ -1,0 +1,23 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { BOOK_PRICES, DEFAULT_EXTRA_COPY_DISCOUNT_PERCENT, formatUsd } from "@shared/pricing";
+import { HOMEPAGE_REVIEWS } from "@shared/reviews";
+import { PRINT_PRODUCTION_BUSINESS_DAYS, PRINT_STANDARD_TRANSIT_DAYS, PRINT_TIMING_COPY } from "@shared/printTiming";
+import { BOOK_STYLES } from "@shared/bookStyles";
+
+describe("homepage config", () => {
+  test("prices, print timing, and review slot come from shared config", () => {
+    assert.equal(BOOK_PRICES.digital.amount, 1999);
+    assert.equal(BOOK_PRICES.softcover.amount, 3999);
+    assert.equal(BOOK_PRICES.hardcover.amount, 5999);
+    assert.equal(formatUsd(1999), "$19.99");
+    assert.equal(DEFAULT_EXTRA_COPY_DISCOUNT_PERCENT, 25);
+    assert.equal(PRINT_PRODUCTION_BUSINESS_DAYS, 4);
+    assert.deepEqual(PRINT_STANDARD_TRANSIT_DAYS, { min: 2, max: 5 });
+    assert.match(PRINT_TIMING_COPY, /4 business days/);
+    assert.match(PRINT_TIMING_COPY, /2–5 days/);
+    assert.doesNotMatch(PRINT_TIMING_COPY, /Printed in the USA/);
+    assert.equal(HOMEPAGE_REVIEWS.length, 0);
+    assert.equal(BOOK_STYLES.length, 8);
+  });
+});

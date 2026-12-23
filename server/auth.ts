@@ -6,7 +6,7 @@ import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
 import { storage } from "./storage";
 import { pool } from "./db";
-import { isOwnerUser } from "./owner";
+import { isAdminUser, isOwnerUser } from "./owner";
 import type { Express } from "express";
 import type { User } from "@shared/schema";
 
@@ -135,7 +135,7 @@ export function setupAuth(app: Express) {
       req.login(user, (err) => {
         if (err) return next(err);
         const { password: _, ...safeUser } = user;
-        res.status(201).json({ ...safeUser, isOwner: isOwnerUser(safeUser) });
+        res.status(201).json({ ...safeUser, isOwner: isOwnerUser(safeUser), isAdmin: isAdminUser(safeUser) });
       });
     } catch (err) {
       next(err);
@@ -192,7 +192,7 @@ export function setupAuth(app: Express) {
       req.login(user, (err) => {
         if (err) return next(err);
         const { password: _, ...safeUser } = user;
-        res.json({ ...safeUser, isOwner: isOwnerUser(safeUser) });
+        res.json({ ...safeUser, isOwner: isOwnerUser(safeUser), isAdmin: isAdminUser(safeUser) });
       });
     })(req, res, next);
   });
@@ -207,6 +207,6 @@ export function setupAuth(app: Express) {
   app.get("/api/auth/me", (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ message: "Not authenticated" });
     const { password: _, ...safeUser } = req.user!;
-    res.json({ ...safeUser, isOwner: isOwnerUser(safeUser) });
+    res.json({ ...safeUser, isOwner: isOwnerUser(safeUser), isAdmin: isAdminUser(safeUser) });
   });
 }

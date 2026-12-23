@@ -291,12 +291,13 @@ export default function Profile() {
         )}
 
         <Tabs defaultValue="books" className="w-full">
-          <TabsList className="grid w-full max-w-2xl grid-cols-5 mb-8 bg-white border border-border p-1 rounded-full mx-auto md:mx-0">
+          <TabsList className="grid w-full max-w-3xl grid-cols-3 md:grid-cols-6 mb-8 bg-white border border-border p-1 rounded-full mx-auto md:mx-0">
             <TabsTrigger value="books" className="rounded-full" data-testid="tab-books">My Books</TabsTrigger>
             <TabsTrigger value="profiles" className="rounded-full" data-testid="tab-profiles">Story Profiles</TabsTrigger>
             <TabsTrigger value="drafts" className="rounded-full" data-testid="tab-drafts">Drafts</TabsTrigger>
             <TabsTrigger value="orders" className="rounded-full" data-testid="tab-orders">Orders</TabsTrigger>
             <TabsTrigger value="favorites" className="rounded-full" data-testid="tab-favorites">Favorites</TabsTrigger>
+            <TabsTrigger value="messages" className="rounded-full" data-testid="tab-messages">Messages</TabsTrigger>
           </TabsList>
 
           <TabsContent value="books" className="mt-0">
@@ -567,6 +568,16 @@ export default function Profile() {
             )}
           </TabsContent>
 
+          <TabsContent value="messages">
+            <div className="bg-white rounded-2xl border border-border p-6">
+              <h3 className="font-heading text-xl font-bold mb-2">Support messages</h3>
+              <p className="text-sm text-muted-foreground mb-4">See questions you sent, AI answers, and replies from the owner.</p>
+              <Link href="/support">
+                <Button className="rounded-full">Open message threads</Button>
+              </Link>
+            </div>
+          </TabsContent>
+
           <TabsContent value="orders">
             {orders.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 bg-white rounded-3xl border border-dashed border-border">
@@ -586,6 +597,7 @@ export default function Profile() {
                       <p className="text-sm text-muted-foreground">
                         {order.format} · ${(order.amount / 100).toFixed(2)} · {order.fulfillmentStatus || order.status}
                       </p>
+                      <Link href={`/contact?order=${order.id}`} className="text-sm text-primary underline">Need help with this order?</Link>
                       {order.trackingNumber && (
                         <p className="text-sm mt-1">
                           Tracking: {order.trackingCarrier ? `${order.trackingCarrier} · ` : ""}

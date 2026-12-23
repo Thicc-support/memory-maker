@@ -31,7 +31,7 @@ export function Navbar() {
         onLoginSuccess={() => {}} 
       />
       
-      <nav className="w-full py-6 px-6 md:px-12 flex justify-between items-center bg-transparent relative z-10">
+      <nav className="w-full py-4 md:py-6 px-4 md:px-12 flex justify-between items-center gap-2 bg-transparent relative z-10">
         <Link href="/" className="flex items-center gap-2 group cursor-pointer no-underline">
           <div className="bg-primary p-2 rounded-lg text-white group-hover:rotate-3 transition-transform">
             <BookOpen size={24} />
@@ -48,7 +48,7 @@ export function Navbar() {
           <Link href="/pricing" className="hover:text-primary transition-colors no-underline" data-testid="link-nav-pricing">Pricing</Link>
         </div>
 
-        <div className="flex gap-4 items-center">
+        <div className="flex gap-2 md:gap-4 items-center min-w-0">
           {user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -69,9 +69,9 @@ export function Navbar() {
                 <DropdownMenuItem onClick={() => setLocation("/profile")}>
                   My Books
                 </DropdownMenuItem>
-                {user.isOwner && (
-                  <DropdownMenuItem onClick={() => setLocation("/admin/print-review")}>
-                    Print review
+                {(user.isOwner || user.isAdmin) && (
+                  <DropdownMenuItem onClick={() => setLocation("/admin")}>
+                    Admin dashboard
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
@@ -82,13 +82,15 @@ export function Navbar() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button variant="ghost" onClick={() => setShowAuth(true)} className="rounded-full hover:bg-white/50 text-muted-foreground hover:text-primary" data-testid="button-create-account">
-              Create Account
+            <Button variant="ghost" onClick={() => setShowAuth(true)} className="rounded-full hover:bg-white/50 text-muted-foreground hover:text-primary px-3" data-testid="button-create-account">
+              <span className="sm:hidden">Sign in</span>
+              <span className="hidden sm:inline">Create Account</span>
             </Button>
           )}
 
-          <Button className="rounded-full px-6 font-bold shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all hover:-translate-y-0.5" data-testid="button-create-book" onClick={() => setLocation("/create")}>
-            Create a Book
+          <Button className="rounded-full px-4 md:px-6 font-bold shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all hover:-translate-y-0.5" data-testid="button-create-book" onClick={() => setLocation("/create")}>
+            <span className="sm:hidden">Create</span>
+            <span className="hidden sm:inline">Create a Book</span>
           </Button>
         </div>
       </nav>

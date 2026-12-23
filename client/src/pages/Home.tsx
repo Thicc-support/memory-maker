@@ -26,11 +26,11 @@ function FeaturedExample({ book }: { book: (typeof EXAMPLE_BOOKS)[number] }) {
         ) : null}
       </div>
       <div className="flex items-center justify-between px-4 py-2 border-b border-border">
-        <Button type="button" variant="ghost" size="sm" className="rounded-full" disabled={index === 0} onClick={() => setIndex((value) => value - 1)} aria-label={`Previous preview page for ${book.title}`}>
+        <Button type="button" variant="ghost" size="sm" className="rounded-full min-h-11 min-w-11" disabled={index === 0} onClick={() => setIndex((value) => value - 1)} aria-label={`Previous preview page for ${book.title}`}>
           <ChevronLeft size={16} />
         </Button>
         <span className="text-xs text-muted-foreground">Flip preview {index + 1} of {previewPages.length}</span>
-        <Button type="button" variant="ghost" size="sm" className="rounded-full" disabled={index >= previewPages.length - 1} onClick={() => setIndex((value) => value + 1)} aria-label={`Next preview page for ${book.title}`}>
+        <Button type="button" variant="ghost" size="sm" className="rounded-full min-h-11 min-w-11" disabled={index >= previewPages.length - 1} onClick={() => setIndex((value) => value + 1)} aria-label={`Next preview page for ${book.title}`}>
           <ChevronRight size={16} />
         </Button>
       </div>
@@ -39,12 +39,12 @@ function FeaturedExample({ book }: { book: (typeof EXAMPLE_BOOKS)[number] }) {
         <h3 className="font-heading text-2xl font-bold mt-1">{book.title}</h3>
         <p className="text-sm text-muted-foreground mt-2 flex-1">{book.summary}</p>
         <div className="flex flex-col gap-2 mt-4">
-          <Link href={`/examples/${book.slug}`}>
-            <Button variant="outline" className="w-full rounded-full">Open example</Button>
-          </Link>
-          <Link href={`/create?template=${book.slug}`}>
-            <Button className="w-full rounded-full">Create a book like this</Button>
-          </Link>
+          <Button asChild variant="outline" className="w-full rounded-full">
+            <Link href={`/examples/${book.slug}`}>Open example</Link>
+          </Button>
+          <Button asChild className="w-full rounded-full">
+            <Link href={`/create?template=${book.slug}`}>Create a book like this</Link>
+          </Button>
         </div>
       </div>
     </article>
@@ -109,9 +109,9 @@ export default function Home() {
               <li>Up to 5 cast members in one book.</li>
               <li>Start a new story with this cast from your account or a finished book.</li>
             </ul>
-            <Link href="/create">
-              <Button className="rounded-full px-6">Create your book</Button>
-            </Link>
+            <Button asChild className="rounded-full px-6">
+              <Link href="/create">Create your book</Link>
+            </Button>
           </div>
           <img
             src="/images/styles/animated-movie.jpg"
@@ -184,12 +184,12 @@ export default function Home() {
       <FAQ compact />
 
       <section className="pb-16 container mx-auto px-4 sm:px-6">
-        <div className="rounded-3xl bg-primary text-white p-8 md:p-12 text-center">
+        <div className="rounded-3xl bg-primary text-primary-foreground p-8 md:p-12 text-center">
           <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3">Make the book only your family could star in</h2>
-          <p className="text-white/90 mb-6">Start with a real moment. Preview every page before you buy.</p>
-          <Link href="/create">
-            <Button size="lg" variant="secondary" className="rounded-full px-8 font-bold">Create your book</Button>
-          </Link>
+          <p className="mb-6">Start with a real moment. Preview every page before you buy.</p>
+          <Button asChild size="lg" className="rounded-full px-8 font-bold bg-white text-primary-foreground hover:bg-white/90">
+            <Link href="/create">Create your book</Link>
+          </Button>
         </div>
       </section>
 

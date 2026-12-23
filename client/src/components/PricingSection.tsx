@@ -91,7 +91,7 @@ export function PricingSection() {
                   </li>
                 ))}
               </ul>
-              <Button className="w-full rounded-full font-bold" size="lg" onClick={() => setLocation("/create")}>
+              <Button className="w-full rounded-full font-bold min-h-11" size="lg" onClick={() => setLocation("/create")}>
                 Create your book
               </Button>
             </div>

@@ -17,17 +17,15 @@ export function Hero() {
             Answer a few guided questions, choose your cast and style, then preview every page before you order.
           </p>
           <div className="flex flex-col sm:flex-row gap-3">
-            <Link href="/create">
-              <Button size="lg" className="w-full sm:w-auto rounded-full px-8 text-lg h-14 font-bold shadow-xl shadow-primary/20">
+            <Button asChild size="lg" className="w-full sm:w-auto rounded-full px-8 text-lg h-14 font-bold shadow-xl shadow-primary/20">
+              <Link href="/create">
                 Create your book
                 <ArrowRight className="ml-2" />
-              </Button>
-            </Link>
-            <Link href="/examples">
-              <Button variant="outline" size="lg" className="w-full sm:w-auto rounded-full px-8 text-lg h-14 border-2 bg-transparent">
-                See example books
-              </Button>
-            </Link>
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="w-full sm:w-auto rounded-full px-8 text-lg h-14 border-2 bg-transparent">
+              <Link href="/examples">See example books</Link>
+            </Button>
           </div>
         </div>
 

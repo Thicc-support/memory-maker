@@ -21,6 +21,9 @@ import AdminFulfillment from "@/pages/AdminFulfillment";
 import AdminCustomers from "@/pages/AdminCustomers";
 import AdminBooks from "@/pages/AdminBooks";
 import AdminBookPreview from "@/pages/AdminBookPreview";
+import AdminSupport from "@/pages/AdminSupport";
+import Contact from "@/pages/Contact";
+import SupportThreads from "@/pages/SupportThreads";
 
 function Router() {
   return (
@@ -34,6 +37,8 @@ function Router() {
       <Route path="/privacy" component={Privacy} />
       <Route path="/refund" component={Refund} />
       <Route path="/order/success" component={OrderSuccess} />
+      <Route path="/contact" component={Contact} />
+      <Route path="/support" component={SupportThreads} />
       <Route path="/admin" component={AdminDashboard} />
       <Route path="/admin/orders/:id" component={AdminOrderDetail} />
       <Route path="/admin/orders" component={AdminOrders} />
@@ -42,6 +47,7 @@ function Router() {
       <Route path="/admin/customers" component={AdminCustomers} />
       <Route path="/admin/books/:id" component={AdminBookPreview} />
       <Route path="/admin/books" component={AdminBooks} />
+      <Route path="/admin/support" component={AdminSupport} />
       <Route component={NotFound} />
     </Switch>
   );

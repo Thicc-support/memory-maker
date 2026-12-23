@@ -311,3 +311,56 @@ export const insertAiUsageEventSchema = createInsertSchema(aiUsageEvents).omit({
 
 export type InsertAiUsageEvent = z.infer<typeof insertAiUsageEventSchema>;
 export type AiUsageEvent = typeof aiUsageEvents.$inferSelect;
+
+export const supportThreads = pgTable("support_threads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  orderId: varchar("order_id").references(() => orders.id),
+  customerEmail: text("customer_email").notNull(),
+  customerName: text("customer_name"),
+  subject: text("subject").notNull(),
+  status: text("status").notNull().default("needs_you"),
+  category: text("category"),
+  sentiment: text("sentiment"),
+  lastCustomerMessageAt: timestamp("last_customer_message_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const supportMessages = pgTable("support_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: varchar("thread_id").notNull().references(() => supportThreads.id),
+  author: text("author").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const supportAiDecisions = pgTable("support_ai_decisions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  threadId: varchar("thread_id").notNull().references(() => supportThreads.id),
+  messageId: varchar("message_id").references(() => supportMessages.id),
+  category: text("category").notNull(),
+  sentiment: text("sentiment").notNull(),
+  confidence: integer("confidence_millis").notNull(),
+  grounded: boolean("grounded").notNull().default(false),
+  citedKbIds: text("cited_kb_ids").array().default([]),
+  legalIssue: boolean("legal_issue").notNull().default(false),
+  action: text("action").notNull(),
+  reason: text("reason").notNull(),
+  draft: text("draft"),
+  reasoning: text("reasoning"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const supportSettings = pgTable("support_settings", {
+  id: varchar("id").primaryKey().default("default"),
+  autoReplyEnabled: boolean("auto_reply_enabled").notNull().default(true),
+  safeCategories: text("safe_categories").array().notNull().default(["order_status", "shipping_time", "pricing", "how_it_works", "styles"]),
+  confidenceThresholdMillis: integer("confidence_threshold_millis").notNull().default(850),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type SupportThread = typeof supportThreads.$inferSelect;
+export type SupportMessage = typeof supportMessages.$inferSelect;
+export type SupportAiDecision = typeof supportAiDecisions.$inferSelect;
+export type SupportSettings = typeof supportSettings.$inferSelect;

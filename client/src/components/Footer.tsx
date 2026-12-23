@@ -16,13 +16,13 @@ export function Footer() {
             <p className="text-sm text-muted-foreground max-w-sm">
               Custom AI-illustrated children's books crafted from your family's stories and memories.
             </p>
-            <a
-              href="mailto:support@taleweaver.com"
+            <Link
+              href="/contact"
               className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary mt-4"
               data-testid="link-contact-email"
             >
-              <Mail size={14} /> support@taleweaver.com
-            </a>
+              <Mail size={14} /> Contact us / Need help?
+            </Link>
           </div>
 
           <div>

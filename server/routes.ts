@@ -15,6 +15,8 @@ import {
 import { isAdminUser } from "./owner";
 import { getObjectStorage } from "./objectStorage";
 import { registerAdminRoutes } from "./adminRoutes";
+import { registerSupportRoutes } from "./supportRoutes";
+import { ensureSupportSchema } from "./ensureSchema";
 import {
   parseBody,
   draftWriteSchema,
@@ -123,6 +125,8 @@ export async function registerRoutes(
   registerRpiWebhook(app);
   registerPrintAssetRoutes(app);
   registerAdminRoutes(app);
+  registerSupportRoutes(app);
+  await ensureSupportSchema();
   startGenerationWorker();
 
   // User photos are never served as public static files. Any leftover /uploads

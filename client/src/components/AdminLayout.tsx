@@ -11,12 +11,14 @@ const links = [
   { href: "/admin/fulfillment", label: "Print" },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/books", label: "Books" },
+  { href: "/admin/support", label: "Support" },
 ];
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const [location] = useLocation();
   const [pendingCount, setPendingCount] = useState(0);
+  const [needsYouCount, setNeedsYouCount] = useState(0);
   const isAdmin = Boolean(user?.isAdmin || user?.isOwner);
 
   useEffect(() => {
@@ -25,6 +27,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.pendingReviewCount != null) setPendingCount(data.pendingReviewCount);
+      })
+      .catch(() => {});
+    fetch("/api/admin/support/summary", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.needsYou != null) setNeedsYouCount(data.needsYou);
       })
       .catch(() => {});
   }, [isAdmin, location]);
@@ -59,6 +67,11 @@ export function AdminLayout({ children }: { children: ReactNode }) {
                     {link.href === "/admin/print-review" && pendingCount > 0 && (
                       <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">
                         {pendingCount}
+                      </span>
+                    )}
+                    {link.href === "/admin/support" && needsYouCount > 0 && (
+                      <span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-amber-100 px-1.5 text-xs text-amber-800">
+                        {needsYouCount}
                       </span>
                     )}
                   </Link>

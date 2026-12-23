@@ -7,6 +7,7 @@ import { CheckCircle2, BookOpen, Home as HomeIcon, Download, Loader2, Clock3 } f
 import { downloadBookPdf } from "@/lib/pdfDownload";
 import { isPhysicalFormat, printStatusLabel, printStatusMessage, type PrintOrderSummary } from "@/lib/printStatus";
 import { useToast } from "@/hooks/use-toast";
+import { SupportContactForm } from "@/components/SupportContactForm";
 
 type OrderRecord = PrintOrderSummary & {
   bookId: string;
@@ -145,6 +146,12 @@ export default function OrderSuccess() {
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {order && (
+          <div className="mb-8 text-left">
+            <SupportContactForm orderId={order.id} />
           </div>
         )}
 

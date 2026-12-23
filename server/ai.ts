@@ -125,6 +125,16 @@ function getAnthropicClient(): AnthropicMessagesClient {
   return anthropicClient as unknown as AnthropicMessagesClient;
 }
 
+export async function completeAnthropicText(prompt: string): Promise<string> {
+  const anthropic = getAnthropicClient();
+  const response = await anthropic.messages.create({
+    model: getAnthropicModel(),
+    max_tokens: Math.min(getAnthropicMaxTokens(), 1200),
+    messages: [{ role: "user", content: prompt }],
+  });
+  return response.content?.find((part) => part.type === "text")?.text || "";
+}
+
 function getGeminiClient(): GeminiModelsClient {
   if (testClients?.gemini) return testClients.gemini;
   if (!geminiClient) {

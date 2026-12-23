@@ -17,6 +17,7 @@ const individual = [
       "Choose title and cover direction",
       "Preview and edit before ordering",
       "Instant digital access after payment",
+      "Print-at-home booklet PDF",
     ],
   },
   {

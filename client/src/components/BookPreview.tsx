@@ -16,11 +16,12 @@ interface BookPreviewProps {
   title?: string;
   pages?: BookPage[];
   canDownloadPdf?: boolean;
+  canDownloadBooklet?: boolean;
   onOrder?: (format: string) => void;
   onFavorite?: () => void;
 }
 
-export function BookPreview({ bookId, title = "Your Story", pages: initialPages, canDownloadPdf: canDownloadPdfProp, onOrder, onFavorite }: BookPreviewProps) {
+export function BookPreview({ bookId, title = "Your Story", pages: initialPages, canDownloadPdf: canDownloadPdfProp, canDownloadBooklet: canDownloadBookletProp, onOrder, onFavorite }: BookPreviewProps) {
   const [page, setPage] = useState(0);
   const [format, setFormat] = useState<FormatType>("hardcover");
   const [editingPage, setEditingPage] = useState<number | null>(null);
@@ -30,12 +31,14 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
   const [ordering, setOrdering] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [canDownloadPdf, setCanDownloadPdf] = useState(Boolean(canDownloadPdfProp));
+  const [canDownloadBooklet, setCanDownloadBooklet] = useState(Boolean(canDownloadBookletProp));
   const [entitlementLoaded, setEntitlementLoaded] = useState(canDownloadPdfProp !== undefined);
   const { toast } = useToast();
 
   useEffect(() => {
     if (canDownloadPdfProp !== undefined) {
       setCanDownloadPdf(canDownloadPdfProp);
+      setCanDownloadBooklet(Boolean(canDownloadBookletProp));
       setEntitlementLoaded(true);
       return;
     }
@@ -51,6 +54,7 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
       .then((book) => {
         if (cancelled) return;
         setCanDownloadPdf(Boolean(book?.canDownloadPdf));
+        setCanDownloadBooklet(Boolean(book?.canDownloadBooklet));
         setEntitlementLoaded(true);
       })
       .catch(() => {
@@ -63,7 +67,7 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
     return () => {
       cancelled = true;
     };
-  }, [bookId, canDownloadPdfProp]);
+  }, [bookId, canDownloadPdfProp, canDownloadBookletProp]);
 
   const currentPages = pages.length > 0 ? pages : [
     { text: "Your story is being created...", image: "" }
@@ -145,11 +149,11 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
     await startCheckout(format);
   };
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = async (path?: string) => {
     if (!bookId) return;
     setDownloading(true);
     try {
-      await downloadBookPdf(bookId);
+      await downloadBookPdf(bookId, path);
       toast({ title: "PDF download started" });
     } catch (err: any) {
       toast({ title: "Download failed", description: err.message, variant: "destructive" });
@@ -271,22 +275,42 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
 
       {bookId && entitlementLoaded && (
         <div className="mt-10 bg-white p-6 rounded-2xl shadow-lg border border-border" data-testid="card-pdf-download">
-          {canDownloadPdf ? (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {canDownloadPdf || canDownloadBooklet ? (
+            <div className="flex flex-col gap-4">
               <div>
-                <h3 className="font-bold text-xl">Your digital keepsake is ready</h3>
-                <p className="text-sm text-muted-foreground mt-1">Download a PDF of this book to keep or share with family.</p>
+                <h3 className="font-bold text-xl">Your downloads are ready</h3>
+                <p className="text-sm text-muted-foreground mt-1">Keep the regular PDF, or print a fold-and-staple booklet at home.</p>
               </div>
-              <Button
-                size="lg"
-                className="rounded-full px-8 font-bold"
-                onClick={handleDownloadPdf}
-                disabled={downloading}
-                data-testid="button-download-pdf"
-              >
-                {downloading ? <Loader2 size={18} className="mr-2 animate-spin" /> : <Download size={18} className="mr-2" />}
-                Download PDF
-              </Button>
+              <div className="flex flex-wrap gap-3">
+                {canDownloadPdf && (
+                  <Button
+                    size="lg"
+                    className="rounded-full px-8 font-bold"
+                    onClick={() => handleDownloadPdf()}
+                    disabled={downloading}
+                    data-testid="button-download-pdf"
+                  >
+                    {downloading ? <Loader2 size={18} className="mr-2 animate-spin" /> : <Download size={18} className="mr-2" />}
+                    Download PDF
+                  </Button>
+                )}
+                {canDownloadBooklet && (
+                  <>
+                    <Button size="lg" variant="outline" className="rounded-full" onClick={() => handleDownloadPdf(`/api/books/${bookId}/booklet.pdf?paper=letter&sides=duplex`)} disabled={downloading} data-testid="button-download-booklet">
+                      Booklet PDF (Letter)
+                    </Button>
+                    <Button size="lg" variant="outline" className="rounded-full" onClick={() => handleDownloadPdf(`/api/books/${bookId}/booklet.pdf?paper=a4&sides=duplex`)} disabled={downloading}>
+                      Booklet PDF (A4)
+                    </Button>
+                    <Button size="lg" variant="outline" className="rounded-full" onClick={() => handleDownloadPdf(`/api/books/${bookId}/booklet.pdf?paper=letter&sides=simplex`)} disabled={downloading}>
+                      Single-sided booklet
+                    </Button>
+                    <Button size="lg" variant="outline" className="rounded-full" onClick={() => handleDownloadPdf(`/api/books/${bookId}/booklet-guide.pdf?paper=letter`)} disabled={downloading} data-testid="button-download-booklet-guide">
+                      Printing guide
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
           ) : (
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

@@ -35,10 +35,12 @@ import { completeAiUsage, enforceAiQuota, QuotaExceededError } from "./quotas";
 import { loadBookPageImage, persistGeneratedIllustration, presentBook } from "./bookImages";
 import {
   canDownloadBookPdf,
+  canDownloadBooklet,
   PDF_CHECKOUT_MESSAGE,
   renderBookPdf,
   sanitizePdfFilename,
 } from "./pdfExport";
+import { renderBookletGuidePdf, renderBookletPdf } from "./bookletPdf";
 import {
   estimateTotalPages,
   kickGenerationWorker,
@@ -197,6 +199,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Book not found" });
       }
       const entitled = await canDownloadBookPdf(req.user!.id, book.id);
+      const bookletEntitled = await canDownloadBooklet(req.user!.id, book.id);
       const bookOrders = await storage.getOrdersByBook(req.user!.id, book.id);
       const printOrders = bookOrders
         .filter((order) => order.format === "softcover" || order.format === "hardcover")
@@ -215,6 +218,7 @@ export async function registerRoutes(
         ...presentBook(book),
         canDownloadPdf: entitled,
         hasPaidDigitalOrder: entitled,
+        canDownloadBooklet: bookletEntitled,
         printOrders,
       });
     } catch (err) { next(err); }
@@ -244,6 +248,58 @@ export async function registerRoutes(
       console.error("PDF export failed", { bookId });
       if (!res.headersSent) {
         res.status(500).json({ message: "Could not generate the PDF. Please try again." });
+      }
+    }
+  });
+
+  app.get("/api/books/:id/booklet.pdf", requireAuth, async (req: Request, res: Response) => {
+    const bookId = routeParam(req, "id");
+    try {
+      const book = await storage.getBook(bookId);
+      if (!book || book.userId !== req.user!.id) {
+        return res.status(404).json({ message: "Book not found" });
+      }
+      const entitled = await canDownloadBooklet(req.user!.id, book.id);
+      if (!entitled) {
+        return res.status(403).json({ message: "A paid order is required to download the print-at-home booklet." });
+      }
+      const paper = req.query.paper === "a4" ? "a4" : "letter";
+      const sides = req.query.sides === "simplex" ? "simplex" : "duplex";
+      const pdf = await renderBookletPdf(book, { paper, sides });
+      const filename = sanitizePdfFilename(book.title, book.id).replace(/\.pdf$/, `-booklet-${paper}-${sides}.pdf`);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(pdf);
+    } catch {
+      console.error("Booklet export failed", { bookId });
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Could not generate the booklet PDF. Please try again." });
+      }
+    }
+  });
+
+  app.get("/api/books/:id/booklet-guide.pdf", requireAuth, async (req: Request, res: Response) => {
+    const bookId = routeParam(req, "id");
+    try {
+      const book = await storage.getBook(bookId);
+      if (!book || book.userId !== req.user!.id) {
+        return res.status(404).json({ message: "Book not found" });
+      }
+      const entitled = await canDownloadBooklet(req.user!.id, book.id);
+      if (!entitled) {
+        return res.status(403).json({ message: "A paid order is required to download the booklet guide." });
+      }
+      const paper = req.query.paper === "a4" ? "a4" : "letter";
+      const pdf = await renderBookletGuidePdf(paper);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", "attachment; filename=\"taleweaver-booklet-guide.pdf\"");
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(pdf);
+    } catch {
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Could not generate the booklet guide. Please try again." });
       }
     }
   });

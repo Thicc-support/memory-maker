@@ -72,11 +72,11 @@ export default function OrderSuccess() {
   const physicalPaid = Boolean(order && isPhysicalFormat(order.format) && paid);
   const processing = Boolean(!isSubscription && (!order || !paid));
 
-  const handleDownload = async () => {
+  const handleDownload = async (path?: string) => {
     if (!order?.bookId) return;
     setDownloading(true);
     try {
-      await downloadBookPdf(order.bookId);
+      await downloadBookPdf(order.bookId, path);
       toast({ title: "PDF download started" });
     } catch (err: any) {
       toast({ title: "Download failed", description: err.message, variant: "destructive" });
@@ -154,12 +154,31 @@ export default function OrderSuccess() {
               <Button
                 size="lg"
                 className="rounded-full"
-                onClick={handleDownload}
+                onClick={() => handleDownload()}
                 disabled={downloading}
                 data-testid="button-download-pdf"
               >
                 {downloading ? <Loader2 size={18} className="mr-2 animate-spin" /> : <Download size={18} className="mr-2" />}
                 Download PDF
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-full"
+                onClick={() => handleDownload(`/api/books/${order.bookId}/booklet.pdf?paper=letter&sides=duplex`)}
+                disabled={downloading}
+                data-testid="button-download-booklet"
+              >
+                Booklet PDF
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-full"
+                onClick={() => handleDownload(`/api/books/${order.bookId}/booklet-guide.pdf`)}
+                disabled={downloading}
+              >
+                Printing guide
               </Button>
               <Link href={`/book/${order.bookId}`}>
                 <Button size="lg" variant="outline" className="rounded-full" data-testid="button-open-book">
@@ -169,11 +188,22 @@ export default function OrderSuccess() {
             </>
           )}
           {physicalPaid && order && (
-            <Link href={`/book/${order.bookId}`}>
-              <Button size="lg" variant="outline" className="rounded-full" data-testid="button-open-book">
-                <BookOpen size={18} className="mr-2" /> Open book
+            <>
+              <Button
+                size="lg"
+                variant="outline"
+                className="rounded-full"
+                onClick={() => handleDownload(`/api/books/${order.bookId}/booklet.pdf?paper=letter&sides=duplex`)}
+                disabled={downloading}
+              >
+                Print-at-home booklet
               </Button>
-            </Link>
+              <Link href={`/book/${order.bookId}`}>
+                <Button size="lg" variant="outline" className="rounded-full" data-testid="button-open-book">
+                  <BookOpen size={18} className="mr-2" /> Open book
+                </Button>
+              </Link>
+            </>
           )}
           <Link href="/profile">
             <Button size="lg" variant={digitalPaid ? "outline" : "default"} className="rounded-full" data-testid="button-view-library">

@@ -20,6 +20,7 @@ interface Book {
   title: string;
   pages: Array<{ text: string; image: string }>;
   canDownloadPdf?: boolean;
+  canDownloadBooklet?: boolean;
   printOrders?: PrintOrder[];
 }
 
@@ -105,6 +106,7 @@ export default function BookView() {
           title={book.title}
           pages={book.pages}
           canDownloadPdf={Boolean(book.canDownloadPdf)}
+          canDownloadBooklet={Boolean(book.canDownloadBooklet)}
           onFavorite={handleFavorite}
         />
       </div>

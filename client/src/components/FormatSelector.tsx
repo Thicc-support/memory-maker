@@ -14,7 +14,7 @@ export function FormatSelector({ selected, onChange }: FormatSelectorProps) {
       title: "Digital Only",
       price: "$19.99",
       desc: "Best first product to sell now",
-      features: ["High-res digital book", "Instant library access", "Share with family"]
+      features: ["High-res digital book", "Print-at-home booklet PDF", "Share with family"]
     },
     {
       id: "softcover",

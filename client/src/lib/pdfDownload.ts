@@ -14,8 +14,8 @@ export function filenameFromDisposition(header: string | null, fallback: string)
   return plain?.[1]?.trim() || fallback;
 }
 
-export async function downloadBookPdf(bookId: string): Promise<void> {
-  const res = await fetch(`/api/books/${bookId}/pdf`, { credentials: "include" });
+export async function downloadBookPdf(bookId: string, path = `/api/books/${bookId}/pdf`): Promise<void> {
+  const res = await fetch(path, { credentials: "include" });
   if (!res.ok) {
     const data = await res.json().catch(() => ({ message: "Could not download the PDF" }));
     throw new Error(data.message || "Could not download the PDF");

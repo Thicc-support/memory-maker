@@ -15,7 +15,7 @@ const plans = [
       "10–24 custom illustrated pages",
       "Choose your own title",
       "Choose cover direction",
-      "Share with family instantly",
+      "Print-at-home booklet PDF",
     ],
     popular: false,
   },

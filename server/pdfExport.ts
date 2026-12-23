@@ -138,6 +138,10 @@ export async function canDownloadBookPdf(userId: string, bookId: string): Promis
   return hasPaidDigitalOrder(userId, bookId);
 }
 
+export async function canDownloadBooklet(userId: string, bookId: string): Promise<boolean> {
+  return storage.hasPaidOrder(userId, bookId);
+}
+
 function collectPdf(doc: PDFKit.PDFDocument): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];

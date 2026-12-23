@@ -70,6 +70,10 @@ The dashboard uses the existing email/password session. Admin pages and `/api/ad
 
 Admin sections: overview, orders, pending print review, print/fulfillment, customers, books, and CSV export.
 
+## Print-at-home booklet
+
+A paid order can download the regular digital PDF plus a saddle-stitch booklet PDF. The booklet is imposed for US Letter landscape, with an A4 option, a single-sided variant, and a separate printing guide.
+
 ## Tests
 
 ```bash

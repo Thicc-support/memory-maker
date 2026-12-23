@@ -27,6 +27,7 @@ export interface IStorage {
   getOrderByRpiCustomerOrderId(customerOrderId: string): Promise<Order | undefined>;
   listPrintReviewOrders(): Promise<Order[]>;
   hasPaidDigitalOrder(userId: string, bookId: string): Promise<boolean>;
+  hasPaidOrder(userId: string, bookId: string): Promise<boolean>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrder(id: string, data: Partial<InsertOrder> & Partial<Order>): Promise<Order | undefined>;
   claimOrderForFulfillment(orderId: string, options?: { allowReview?: boolean }): Promise<Order | undefined>;
@@ -163,6 +164,19 @@ export class DatabaseStorage implements IStorage {
         inArray(orders.format, ["softcover", "hardcover"]),
         inArray(orders.fulfillmentStatus, ["pending_review", "held", "preparing", "failed"]),
       ));
+  }
+
+  async hasPaidOrder(userId: string, bookId: string): Promise<boolean> {
+    const [order] = await db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(and(
+        eq(orders.userId, userId),
+        eq(orders.bookId, bookId),
+        eq(orders.status, "paid"),
+      ))
+      .limit(1);
+    return Boolean(order);
   }
 
   async hasPaidDigitalOrder(userId: string, bookId: string): Promise<boolean> {

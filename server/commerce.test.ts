@@ -207,6 +207,11 @@ describe("share links and reference photo deletion", () => {
       await delay(250);
     }
     assert.equal(status, "completed");
+    const finished = await fetch(`${baseUrl}/api/generation-jobs/${jobId}`, { headers: { Cookie: cookie } });
+    const finishedJob = await finished.json() as { bookId: string };
+    const savedBook = await fetch(`${baseUrl}/api/books/${finishedJob.bookId}`, { headers: { Cookie: cookie } });
+    const savedBookBody = await savedBook.json() as { castUploadIds?: string[] };
+    assert.deepEqual(savedBookBody.castUploadIds, [uploads[0].id]);
 
     const listed = await fetch(`${baseUrl}/api/saved-photos`, { headers: { Cookie: cookie } });
     const saved = await listed.json() as Array<{ id: string; image: string; personLabel: string }>;

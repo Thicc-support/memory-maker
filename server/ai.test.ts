@@ -188,6 +188,21 @@ describe("mocked provider SDK calls", () => {
     assert.equal(contents?.[0]?.parts?.length, 1);
     assert.equal(typeof contents?.[0]?.parts?.[0]?.text, "string");
     assert.equal(contents?.[0]?.parts?.[0]?.inlineData, undefined);
+
+    const referenced = await generateIllustration(
+      "Mia finds a lantern.",
+      "whimsical",
+      "Mia",
+      "Adventure",
+      1,
+      10,
+      undefined,
+      [{ mimeType: "image/png", base64: "ZmFrZQ==" }],
+    );
+    assert.equal(referenced, "data:image/png;base64,ZmFrZQ==");
+    const referencedParts = (captured?.contents as Array<{ parts?: Array<{ inlineData?: { data?: string } }> }>)?.[0]?.parts || [];
+    assert.equal(referencedParts.length, 2);
+    assert.equal(referencedParts[1]?.inlineData?.data, "ZmFrZQ==");
   });
 
   test("OpenAI fallbacks use gpt-6.2-sol and gpt-image-2.6-flare without response_format", async () => {

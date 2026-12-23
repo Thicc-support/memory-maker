@@ -111,7 +111,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     coverSubject: "",
     coverMood: "",
     coverSetting: "",
-    photos: [] as string[],
+    photos: (initialDraft?.photos || []) as string[],
     interviewAnswers: (initialDraft?.interviewAnswers || {}) as Record<string, string>,
     messages: [] as any[],
   });
@@ -127,6 +127,11 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
   useEffect(() => {
     onUpdateDraft(draft);
   }, [draft, onUpdateDraft]);
+
+  useEffect(() => {
+    if (!initialDraft?.photos?.length) return;
+    setDraft((prev) => ({ ...prev, photos: initialDraft.photos }));
+  }, [initialDraft]);
 
   const addMessage = (msg: Message) => {
     setMessages(prev => [...prev, msg]);
@@ -707,6 +712,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
                   <PhotoUpload
                     label="Upload character reference images"
                     description="Your photos, your choice: delete them right after your book is made, or save them privately to make more books."
+                    initialUploadIds={(draft.photos || []).map((url) => url.split("/").pop() || "").filter(Boolean)}
                     onPhotosChange={(urls) => setDraft(prev => ({ ...prev, photos: urls }))}
                   />
                   <Button size="sm" onClick={() => {

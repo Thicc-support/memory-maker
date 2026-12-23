@@ -541,20 +541,22 @@ async function generateOpenAIIllustration(prompt: string): Promise<string> {
   throw new Error("No image data returned");
 }
 
-async function generateGeminiIllustration(prompt: string): Promise<string> {
+export type ReferencePhoto = { mimeType: string; base64: string };
+
+async function generateGeminiIllustration(prompt: string, references: ReferencePhoto[] = []): Promise<string> {
   const gemini = getGeminiClient();
 
   // Keep the installed @google/genai ^2.2.0 generateContent shape. Image bytes
   // are read from candidates[].content.parts[].inlineData.{mimeType,data}.
-  // TODO(fast-follow): pass character reference photo bytes as additional
-  // inlineData parts here, then consume-and-delete those uploads immediately
-  // after generation (including failures) with the existing TTL lifecycle.
   const response = await gemini.models.generateContent({
     model: getGeminiImageModel(),
     contents: [
       {
         role: "user",
-        parts: [{ text: prompt }],
+        parts: [
+          { text: references.length ? `${prompt}\nUse the attached reference photos so each saved person's likeness stays consistent.` : prompt },
+          ...references.map((photo) => ({ inlineData: { mimeType: photo.mimeType, data: photo.base64 } })),
+        ],
       },
     ],
     config: {
@@ -608,6 +610,7 @@ export async function generateIllustration(
   pageNumber: number,
   totalPages: number,
   imagePrompt?: string,
+  references: ReferencePhoto[] = [],
 ): Promise<string> {
   // TODO(fast-follow): accept uploaded character reference photo bytes and pass
   // them into generateGeminiIllustration() / generateOpenAIIllustration().
@@ -639,7 +642,7 @@ export async function generateIllustration(
 
   const imageProvider = getImageProvider();
   if (imageProvider === "google" || imageProvider === "gemini") {
-    return generateGeminiIllustration(prompt);
+    return generateGeminiIllustration(prompt, references);
   }
 
   return generateOpenAIIllustration(prompt);

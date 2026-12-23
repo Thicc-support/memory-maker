@@ -5,11 +5,12 @@ interface PhotoUploadProps {
   label: string;
   description: string;
   onPhotosChange?: (urls: string[]) => void;
+  initialUploadIds?: string[];
 }
 
-export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadProps) {
-  const [files, setFiles] = useState<string[]>([]);
-  const [uploadIds, setUploadIds] = useState<string[]>([]);
+export function PhotoUpload({ label, description, onPhotosChange, initialUploadIds = [] }: PhotoUploadProps) {
+  const [files, setFiles] = useState<string[]>(initialUploadIds.map((id) => `/api/uploads/${id}`));
+  const [uploadIds, setUploadIds] = useState<string[]>(initialUploadIds);
   const [retention, setRetention] = useState<"delete" | "save">("delete");
   const [personLabel, setPersonLabel] = useState("");
   const [saved, setSaved] = useState<Array<{ id: string; personLabel: string; image: string }>>([]);
@@ -20,7 +21,12 @@ export function PhotoUpload({ label, description, onPhotosChange }: PhotoUploadP
   useEffect(() => {
     fetch("/api/saved-photos", { credentials: "include" })
       .then((res) => (res.ok ? res.json() : []))
-      .then(setSaved)
+      .then((people) => {
+        setSaved(people);
+        if (initialUploadIds.length > 0) {
+          onPhotosChange?.(initialUploadIds.map((id) => `/api/uploads/${id}`));
+        }
+      })
       .catch(() => setSaved([]));
   }, []);
 

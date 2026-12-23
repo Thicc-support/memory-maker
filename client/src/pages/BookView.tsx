@@ -22,6 +22,7 @@ interface Book {
   pages: Array<{ text: string; image: string }>;
   canDownloadPdf?: boolean;
   canDownloadBooklet?: boolean;
+  castUploadIds?: string[] | null;
   printOrders?: PrintOrder[];
 }
 
@@ -30,6 +31,7 @@ export default function BookView() {
   const { user, loading: authLoading } = useAuth();
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -68,8 +70,6 @@ export default function BookView() {
       </div>
     );
   }
-
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
 
   const createShareLink = async () => {
     const res = await fetch(`/api/books/${book.id}/share`, { method: "POST", credentials: "include" });
@@ -120,6 +120,11 @@ export default function BookView() {
           <Button variant="outline" className="rounded-full" onClick={createShareLink}>Create share link</Button>
           <Button variant="outline" className="rounded-full" onClick={revokeShareLink}>Revoke share link</Button>
           {shareUrl && <a className="text-sm text-primary underline break-all" href={shareUrl}>{shareUrl}</a>}
+          {(book.castUploadIds || []).length > 0 && (
+            <Button className="rounded-full" onClick={() => window.location.assign(`/create?people=${(book.castUploadIds || []).join(",")}`)}>
+              Start a new story with these people
+            </Button>
+          )}
         </div>
         <BookPreview
           bookId={book.id}

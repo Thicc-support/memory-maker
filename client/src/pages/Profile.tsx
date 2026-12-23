@@ -79,6 +79,7 @@ export default function Profile() {
   const [editingProfile, setEditingProfile] = useState<StoryProfile | null>(null);
   const [showNewProfile, setShowNewProfile] = useState(false);
   const [savedPhotos, setSavedPhotos] = useState<Array<{ id: string; personLabel: string; image: string }>>([]);
+  const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [profileForm, setProfileForm] = useState({ name: "", relationship: "", age: "", personality: "", appearance: "", interests: "", catchphrases: "" });
   const { toast } = useToast();
 
@@ -318,6 +319,14 @@ export default function Profile() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {savedPhotos.map((photo) => (
                 <div key={photo.id} className="border rounded-xl p-2">
+                  <label className="flex items-center gap-2 text-xs mb-2">
+                    <input
+                      type="checkbox"
+                      checked={selectedPeople.includes(photo.id)}
+                      onChange={(event) => setSelectedPeople((prev) => event.target.checked ? [...prev, photo.id] : prev.filter((id) => id !== photo.id))}
+                    />
+                    Use in a new story
+                  </label>
                   <img src={photo.image} alt="" className="w-full aspect-square object-cover rounded-lg" />
                   <p className="text-sm font-bold mt-2">{photo.personLabel}</p>
                   <Button size="sm" variant="ghost" onClick={async () => {
@@ -327,6 +336,15 @@ export default function Profile() {
                 </div>
               ))}
             </div>
+          )}
+          {savedPhotos.length > 0 && (
+            <Button
+              className="rounded-full mt-4"
+              disabled={selectedPeople.length === 0}
+              onClick={() => setLocation(`/create?people=${selectedPeople.join(",")}`)}
+            >
+              Start a new story with these people
+            </Button>
           )}
         </section>
 

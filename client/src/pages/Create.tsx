@@ -80,6 +80,15 @@ export default function Create() {
     const draftParam = params.get("draft");
     const profileParam = params.get("profile");
     const templateParam = params.get("template");
+    const peopleParam = params.get("people");
+
+    if (peopleParam && user) {
+      const ids = peopleParam.split(",").map((id) => id.trim()).filter(Boolean).slice(0, 5);
+      setLoadedDraft({
+        photos: ids.map((id) => `/api/uploads/${id}`),
+        interviewAnswers: {},
+      });
+    }
 
     if (templateParam) {
       fetch(`/api/examples/${templateParam}`)

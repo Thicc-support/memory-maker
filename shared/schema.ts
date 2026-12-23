@@ -92,6 +92,7 @@ export const books = pgTable("books", {
   status: text("status").notNull().default("generated"),
   draftId: varchar("draft_id"),
   shareToken: text("share_token"),
+  castUploadIds: text("cast_upload_ids").array().default([]),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

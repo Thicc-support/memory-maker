@@ -3,7 +3,7 @@ import pLimit from "p-limit";
 import type { GenerationJob, GenerationPageStatus, GenerationStoryPayload } from "@shared/schema";
 import { generateIllustration, generateStory, getImageProvider, getStoryProvider, pageCountForLength } from "./ai";
 import { persistGeneratedIllustration } from "./bookImages";
-import { consumeReferenceImages } from "./uploads";
+import { consumeReferenceImages, readReferenceImageBlob } from "./uploads";
 import { pool } from "./db";
 import { completeAiUsage } from "./quotas";
 import { storage } from "./storage";
@@ -304,6 +304,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
         format: "digital",
         status: "generating",
         draftId: payload.draftId || null,
+        castUploadIds: payload.uploadIds || [],
       });
       bookId = created.id;
       await storage.updateGenerationJob(job.id, {
@@ -349,6 +350,14 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           await setPageStatus(jobId, pageIndex, { pageNumber: pageIndex + 1, status: "completed", error: null });
           return;
         }
+        const references = [];
+        for (const uploadId of payload.uploadIds || []) {
+          const upload = await storage.getUpload(uploadId);
+          if (!upload || upload.userId !== job!.userId) continue;
+          const bytes = await readReferenceImageBlob(upload.path);
+          if (!bytes) continue;
+          references.push({ mimeType: upload.mimeType, base64: bytes.toString("base64") });
+        }
         const imageResult = await generateIllustration(
           page.caption || page.text,
           style,
@@ -357,6 +366,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           pageIndex + 1,
           pages.length,
           page.imagePrompt,
+          references,
         );
         const objectKey = await persistGeneratedIllustration({
           userId: job!.userId,

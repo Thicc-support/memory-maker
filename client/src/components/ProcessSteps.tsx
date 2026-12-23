@@ -10,7 +10,7 @@ export function ProcessSteps() {
     {
       icon: <Users size={28} aria-hidden="true" />,
       title: "2. Choose your cast and style",
-      description: "Pick saved cast members or add new ones, then choose one of eight illustration styles.",
+      description: "Pick saved cast members or add new ones, then choose one of five launch illustration styles.",
     },
     {
       icon: <BookOpen size={28} aria-hidden="true" />,

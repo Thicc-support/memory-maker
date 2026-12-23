@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { useSearch } from "wouter";
-import { DEFAULT_BOOK_STYLE, getBookStyle } from "@shared/bookStyles";
+import { DEFAULT_BOOK_STYLE, getCustomerBookStyle } from "@shared/bookStyles";
 import { StylePicker } from "@/components/StylePicker";
 
 export default function Create() {
@@ -52,7 +52,7 @@ export default function Create() {
     const styleParam = params.get("style");
     const peopleParam = params.get("people");
     if (styleParam) {
-      setSelectedStyle(getBookStyle(styleParam).key);
+      setSelectedStyle(getCustomerBookStyle(styleParam).key);
     }
 
     if (peopleParam && user) {
@@ -78,7 +78,7 @@ export default function Create() {
             selectedStyle: example.style,
             interviewAnswers: { dedication: example.dedication, templateSummary: example.summary },
           });
-          setSelectedStyle(styleParam ? getBookStyle(styleParam).key : getBookStyle(example.style).key);
+          setSelectedStyle(styleParam ? getCustomerBookStyle(styleParam).key : getCustomerBookStyle(example.style).key);
         })
         .catch(() => {});
     }
@@ -126,7 +126,7 @@ export default function Create() {
             setSelectedCoverOption(draft.interviewAnswers.selectedCoverOption);
           }
           if (draft.selectedStyle) {
-            setSelectedStyle(draft.selectedStyle);
+            setSelectedStyle(getCustomerBookStyle(draft.selectedStyle).key);
           }
           if (draft.step === "style" || draft.step === "generating" || draft.step === "preview") {
             setStep("style");

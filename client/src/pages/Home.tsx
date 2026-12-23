@@ -9,7 +9,7 @@ import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { EXAMPLE_BOOKS, OCCASIONS } from "@shared/examples";
-import { BOOK_STYLES } from "@shared/bookStyles";
+import { CUSTOMER_BOOK_STYLES } from "@shared/bookStyles";
 import { PRINT_TIMING_COPY } from "@shared/printTiming";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -80,15 +80,16 @@ export default function Home() {
           <div className="text-center mb-10">
             <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3">Choose a style</h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              The same character, eight illustration styles. Pick one to start a book in that look.
+              The same character, five launch styles. Hand-Painted Anime is the featured wildcard. Pick one to start a book in that look.
             </p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {BOOK_STYLES.map((style) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+            {CUSTOMER_BOOK_STYLES.map((style) => (
               <Link key={style.key} href={`/create?style=${style.key}`} className="bg-white rounded-2xl border border-border overflow-hidden no-underline text-inherit hover:shadow-md">
                 <img src={style.thumbnail} alt={`${style.name} style sample`} className="w-full aspect-square object-cover" loading="lazy" />
                 <div className="p-3">
                   <h3 className="font-heading font-bold">{style.name}</h3>
+                  {style.wildcard ? <p className="text-xs font-bold uppercase tracking-wide text-primary-foreground mt-1">Wildcard</p> : null}
                   <p className="text-xs text-muted-foreground mt-1">{style.description}</p>
                 </div>
               </Link>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { BOOK_PRICES, DEFAULT_EXTRA_COPY_DISCOUNT_PERCENT, formatUsd } from "@shared/pricing";
 import { HOMEPAGE_REVIEWS } from "@shared/reviews";
 import { PRINT_PRODUCTION_BUSINESS_DAYS, PRINT_STANDARD_TRANSIT_DAYS, PRINT_TIMING_COPY } from "@shared/printTiming";
-import { BOOK_STYLES } from "@shared/bookStyles";
+import { BOOK_STYLES, CUSTOMER_BOOK_STYLES } from "@shared/bookStyles";
 
 describe("homepage config", () => {
   test("prices, print timing, and review slot come from shared config", () => {
@@ -19,5 +19,7 @@ describe("homepage config", () => {
     assert.doesNotMatch(PRINT_TIMING_COPY, /Printed in the USA/);
     assert.equal(HOMEPAGE_REVIEWS.length, 0);
     assert.equal(BOOK_STYLES.length, 8);
+    assert.equal(CUSTOMER_BOOK_STYLES.length, 5);
+    assert.equal(CUSTOMER_BOOK_STYLES.at(-1)?.name, "Hand-Painted Anime");
   });
 });

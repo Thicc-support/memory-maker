@@ -21,14 +21,14 @@ export function FormatSelector({ selected, onChange }: FormatSelectorProps) {
       title: "Softcover",
       price: "$39.99",
       desc: "Printed keepsake",
-      features: ["Manual print review", "Premium color pages", "Shipping collected at checkout"]
+      features: ["Reviewed before printing", "Premium color pages", "US and Canada shipping"]
     },
     {
       id: "hardcover",
       title: "Hardcover",
       price: "$59.99",
       desc: "Premium family gift",
-      features: ["Manual print review", "Heirloom-style keepsake", "Shipping collected at checkout"]
+      features: ["Reviewed before printing", "Heirloom-style keepsake", "US and Canada shipping"]
     }
   ] as const;
 

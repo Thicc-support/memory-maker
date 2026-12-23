@@ -1,4 +1,5 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import fs from "fs";
 import path from "path";
 
@@ -18,6 +19,7 @@ export type StoredObject = {
 export interface ObjectStorageAdapter {
   putObject(key: string, body: Buffer, contentType: string): Promise<void>;
   getObject(key: string): Promise<StoredObject | null>;
+  getSignedGetUrl?(key: string, expiresInSeconds: number): Promise<string>;
 }
 
 const LOCAL_ROOT = path.join(process.cwd(), ".local-object-storage");
@@ -94,6 +96,14 @@ class S3ObjectStorageAdapter implements ObjectStorageAdapter {
     private readonly client: S3Client,
     private readonly bucket: string,
   ) {}
+
+  async getSignedGetUrl(key: string, expiresInSeconds: number): Promise<string> {
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: assertSafeObjectKey(key),
+    });
+    return getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
+  }
 
   async putObject(key: string, body: Buffer, contentType: string): Promise<void> {
     await this.client.send(new PutObjectCommand({

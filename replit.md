@@ -43,7 +43,7 @@ Preferred communication style: Simple, everyday language.
   - `users` — id (UUID), email, name, password hash, emailVerified, verificationToken, createdAt
   - `drafts` — id (UUID), userId (FK), title, various story metadata fields (recipient, theme, bookType, etc.), messages (JSONB array for chat history), photos (text array), step, progress, interviewAnswers (JSONB), updatedAt
   - `books` — id (UUID), userId (FK), title, recipientName, theme, style, format, status, pages (JSONB), draftId, createdAt
-  - `orders` — id (UUID), userId (FK), bookId (FK), format, status, amount (cents), stripeSessionId, stripePaymentId, shippingAddress (JSONB), createdAt
+  - `orders` — id (UUID), userId (FK), bookId (FK), format, status, amount (cents), stripeSessionId, stripePaymentId, shippingAddress (JSONB), fulfillmentStatus, rpiCustomerOrderId, rpiOrderStatus, trackingNumber, trackingCarrier, trackingUrl, printError, createdAt
   - `favorites` — id (UUID), userId (FK), bookId (FK), theme, style, createdAt
   - `uploads` — id (UUID), userId (FK), filename, path, mimeType, size, createdAt
   - `story_profiles` — id (UUID), userId (FK), name, relationship, age, personality, appearance, interests, catchphrases, favoriteThemes (text[]), storyHistory (JSONB array of past book summaries), aiNotes, createdAt, updatedAt
@@ -92,6 +92,11 @@ Preferred communication style: Simple, everyday language.
 - `POST /api/checkout/create-subscription` — Stripe Checkout for subscription (`tier: storyteller | family`)
 - `POST /api/checkout/portal` — Stripe Billing Portal session
 - `POST /api/webhooks/stripe` — Stripe webhook (raw body); handles `checkout.session.completed` and subscription updates
+- `POST /api/webhooks/rpi` — RPI Print webhook (HMAC-SHA256); updates print status and tracking
+- `GET /api/print-assets/:token` — Time-limited local print PDF download used when object storage cannot mint S3 pre-signed URLs
+- `GET /api/admin/print-orders` — Owner-only list of print orders waiting for review
+- `POST /api/admin/print-orders/:id/approve` — Owner approves a reviewed order and submits it to RPI Print
+- `POST /api/admin/print-orders/:id/reject` — Owner holds an order and records a review note
 - `GET /api/orders/:id` — Get single order (used by /order/success page)
 
 All routes (except auth and webhook) require authentication via `requireAuth` middleware.
@@ -145,6 +150,13 @@ All routes (except auth and webhook) require authentication via `requireAuth` mi
 - `OBJECT_STORAGE_ENDPOINT` — Optional custom S3-compatible endpoint (R2, B2, MinIO, GCS)
 - `OBJECT_STORAGE_PUBLIC_BASE_URL` — Optional public base URL; private owner-checked serving is preferred
 - `GENERATION_CONCURRENCY` — Optional illustration concurrency (default `2`)
+- `APP_PUBLIC_URL` — Public HTTPS origin for RPI webhooks and local print-asset URLs
+- `RPI_AUTH_HEADER` — RPI Print Authorization Header from the dashboard (includes `Basic`)
+- `RPI_WEBHOOK_SECRET` — RPI Print webhook HMAC secret
+- `OWNER_EMAIL` — Owner account email for `/admin/print-review`
+- `RPI_AUTO_SUBMIT` — Set `true` to skip owner review and submit paid print orders automatically
+- `RPI_SOFTCOVER_SKU` / `RPI_HARDCOVER_SKU` — Optional manufacturing SKU overrides
+- `PRINT_ASSET_URL_TTL_SECONDS` — Signed print PDF lifetime (default 7 days)
 
 The same object storage adapter can later back SPEC-04 one-time character reference images by storing them under a dedicated prefix and attaching a bucket TTL lifecycle rule. This Batch 2 change does not alter the existing upload routes.
 

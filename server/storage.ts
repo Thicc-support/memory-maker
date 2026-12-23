@@ -1,6 +1,6 @@
 import { type User, type InsertUser, type Draft, type InsertDraft, type Book, type InsertBook, type Order, type InsertOrder, type Favorite, type InsertFavorite, type Upload, type InsertUpload, type StoryProfile, type InsertStoryProfile, type CustomerInsights, type InsertCustomerInsights, type GenerationJob, type InsertGenerationJob, users, drafts, books, orders, favorites, uploads, storyProfiles, customerInsights, generationJobs } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, lt, isNull, or } from "drizzle-orm";
+import { eq, and, lt, isNull, or, inArray, sql } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -21,11 +21,15 @@ export interface IStorage {
   updateBook(id: string, data: Partial<InsertBook>): Promise<Book | undefined>;
 
   getOrdersByUser(userId: string): Promise<Order[]>;
+  getOrdersByBook(userId: string, bookId: string): Promise<Order[]>;
   getOrder(id: string): Promise<Order | undefined>;
   getOrderByStripeSession(sessionId: string): Promise<Order | undefined>;
+  getOrderByRpiCustomerOrderId(customerOrderId: string): Promise<Order | undefined>;
+  listPrintReviewOrders(): Promise<Order[]>;
   hasPaidDigitalOrder(userId: string, bookId: string): Promise<boolean>;
   createOrder(order: InsertOrder): Promise<Order>;
-  updateOrder(id: string, data: Partial<InsertOrder>): Promise<Order | undefined>;
+  updateOrder(id: string, data: Partial<InsertOrder> & Partial<Order>): Promise<Order | undefined>;
+  claimOrderForFulfillment(orderId: string, options?: { allowReview?: boolean }): Promise<Order | undefined>;
 
   getFavoritesByUser(userId: string): Promise<Favorite[]>;
   getFavoriteById(id: string): Promise<Favorite | undefined>;
@@ -131,6 +135,10 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(orders).where(eq(orders.userId, userId));
   }
 
+  async getOrdersByBook(userId: string, bookId: string): Promise<Order[]> {
+    return db.select().from(orders).where(and(eq(orders.userId, userId), eq(orders.bookId, bookId)));
+  }
+
   async getOrder(id: string): Promise<Order | undefined> {
     const [order] = await db.select().from(orders).where(eq(orders.id, id));
     return order;
@@ -139,6 +147,22 @@ export class DatabaseStorage implements IStorage {
   async getOrderByStripeSession(sessionId: string): Promise<Order | undefined> {
     const [order] = await db.select().from(orders).where(eq(orders.stripeSessionId, sessionId));
     return order;
+  }
+
+  async getOrderByRpiCustomerOrderId(customerOrderId: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.rpiCustomerOrderId, customerOrderId));
+    return order;
+  }
+
+  async listPrintReviewOrders(): Promise<Order[]> {
+    return db
+      .select()
+      .from(orders)
+      .where(and(
+        eq(orders.status, "paid"),
+        inArray(orders.format, ["softcover", "hardcover"]),
+        inArray(orders.fulfillmentStatus, ["pending_review", "held", "preparing", "failed"]),
+      ));
   }
 
   async hasPaidDigitalOrder(userId: string, bookId: string): Promise<boolean> {
@@ -160,9 +184,41 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateOrder(id: string, data: Partial<InsertOrder>): Promise<Order | undefined> {
+  async updateOrder(id: string, data: Partial<InsertOrder> & Partial<Order>): Promise<Order | undefined> {
     const [updated] = await db.update(orders).set(data).where(eq(orders.id, id)).returning();
     return updated;
+  }
+
+  async claimOrderForFulfillment(orderId: string, options?: { allowReview?: boolean }): Promise<Order | undefined> {
+    const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
+    const claimable = options?.allowReview
+      ? ["queued", "failed", "awaiting_review", "pending_review", "held", "preparing", "submitting"]
+      : ["queued", "failed", "preparing", "submitting"];
+    const [claimed] = await db
+      .update(orders)
+      .set({
+        fulfillmentStatus: "submitting",
+        fulfillmentClaimedAt: new Date(),
+        fulfillmentUpdatedAt: new Date(),
+        printError: null,
+      })
+      .where(and(
+        eq(orders.id, orderId),
+        eq(orders.status, "paid"),
+        inArray(orders.format, ["softcover", "hardcover"]),
+        isNull(orders.rpiCustomerOrderId),
+        or(
+          isNull(orders.fulfillmentStatus),
+          inArray(orders.fulfillmentStatus, claimable),
+        ),
+        or(
+          isNull(orders.fulfillmentClaimedAt),
+          lt(orders.fulfillmentClaimedAt, staleBefore),
+          sql`${orders.fulfillmentStatus} IS DISTINCT FROM 'submitting'`,
+        ),
+      ))
+      .returning();
+    return claimed;
   }
 
   async getFavoritesByUser(userId: string): Promise<Favorite[]> {

@@ -53,7 +53,7 @@ A user comes in with a vague memory ("my grandma used to tell me about her farm 
    - **Softcover** print — $24.99
    - **Hardcover** print — $34.99
 7. **Stripe Checkout** handles payment. They get an order confirmation page.
-8. **The book ships** (printing/fulfillment partner — see roadmap; Lulu xPress is the planned integration).
+8. **The book ships** through RPI Print (Blurb's print API) after a paid softcover or hardcover checkout.
 
 ### Subscriptions (already wired up in code)
 - **Free** — try the chat, see a sample, no checkout
@@ -95,12 +95,7 @@ This is the differentiator. TaleWeaver remembers each character across books. If
 ## 4. What's Left to Finish (The Roadmap)
 
 ### 🚧 Critical for launch (blocking real revenue)
-1. **Print fulfillment integration** — Lulu xPress API is the planned vendor. When a softcover/hardcover order is paid, the system needs to:
-   - Send the generated book PDF to Lulu
-   - Submit the customer's shipping address
-   - Pull tracking info back into the order
-   - Email the customer when it ships
-   - This was deferred at the user's request and is the #1 next priority.
+1. **Print fulfillment integration** — RPI Print is wired for paid softcover and hardcover orders. After payment the app generates press-ready PDFs and holds the order for owner review at `/admin/print-review`. Approval submits to RPI; tracking comes back by webhook. Transactional shipping email is still open.
 2. **Shipping address collection** — Stripe Checkout can collect this; the schema has `shippingAddress` JSONB on orders. Needs to be enabled in the Checkout session config and synced from the webhook.
 3. **Transactional emails** — order confirmation, shipping notification, password reset. Recommend Resend or Postmark.
 4. **Real domain + email** — `taleweaver.com` (or chosen final name), `support@` and `noreply@` mailboxes set up.
@@ -141,8 +136,8 @@ This is the differentiator. TaleWeaver remembers each character across books. If
 
 **Margins (rough estimates, validate before launch):**
 - Digital: ~95% margin (only AI generation cost ~$0.30–$0.80)
-- Softcover via Lulu: ~$10–14 cost → ~40–55% margin at $24.99
-- Hardcover via Lulu: ~$18–22 cost → ~35–45% margin at $34.99
+- Softcover via RPI Print: catalog base about $7.20 plus $0.09 per page over 20, plus shipping
+- Hardcover via RPI Print: catalog base about $12.60 plus $0.09 per page over 20, plus shipping
 
 ---
 
@@ -182,7 +177,9 @@ script/      Build scripts (Vite + esbuild bundling)
 - `STRIPE_SECRET_KEY` — payments
 - `STRIPE_PUBLISHABLE_KEY` — frontend (currently unused; checkout is server-redirect)
 - `STRIPE_WEBHOOK_SECRET` — webhook signing (webhook fails closed without it)
-- *(future)* `LULU_CLIENT_KEY` / `LULU_CLIENT_SECRET` — print fulfillment
+- `RPI_AUTH_HEADER` — RPI Print Authorization Header (sandbox or production key)
+- `RPI_WEBHOOK_SECRET` — RPI Print webhook HMAC secret
+- `APP_PUBLIC_URL` — public HTTPS origin for RPI webhooks and print-asset URLs
 - *(future)* `RESEND_API_KEY` — transactional email
 
 ### Database tables (in `shared/schema.ts`)
@@ -216,13 +213,13 @@ script/      Build scripts (Vite + esbuild bundling)
 
 **Week 1** — Get the env stood up
 - Add Stripe keys, run an end-to-end purchase in Stripe test mode
-- Set up Lulu xPress sandbox account and read their API docs
+- Set up an RPI Print sandbox account and copy the Authorization Header
 - Deploy to a `.replit.app` URL for staging
 
-**Week 2** — Lulu integration
-- Implement `server/lulu.ts`: create print job from book PDF + shipping address on `checkout.session.completed`
-- Generate proper print-ready PDFs (with bleed/trim)
-- Add shipping address collection in Checkout session
+**Week 2** — RPI Print integration
+- Confirm `server/rpi.ts` creates a sandbox order from press-ready cover and interior PDFs plus the Stripe shipping address
+- Register `https://<app>/api/webhooks/rpi` and verify tracking lands on the order
+- Keep Checkout shipping limited to the US and Canada
 
 **Week 3** — Email + polish
 - Wire Resend/Postmark for order confirmations and shipping notifications

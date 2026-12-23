@@ -27,7 +27,7 @@ const plans = [
     description: "Printed family gift",
     features: [
       "Everything in Digital",
-      "Manual print review before order",
+      "Reviewed before printing",
       "Premium color pages",
       "Shipping collected at checkout",
       "Great for birthdays and holidays",
@@ -44,7 +44,7 @@ const plans = [
       "Everything in Softcover",
       "Premium hardcover keepsake",
       "Best for family legacy stories",
-      "Manual print review before order",
+      "Reviewed before printing",
       "Great grandparent or parent gift",
     ],
     popular: false,
@@ -61,7 +61,7 @@ export function PricingSection() {
             Simple, Transparent Pricing
           </h2>
           <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-            Start with a digital keepsake today. Printed books are manually reviewed before fulfillment so family stories look right before they ship.
+            Start with a digital keepsake today. Printed books are reviewed before they go to print, then shipped in the US and Canada.
           </p>
         </div>
 

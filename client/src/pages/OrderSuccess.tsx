@@ -5,13 +5,11 @@ import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { CheckCircle2, BookOpen, Home as HomeIcon, Download, Loader2, Clock3 } from "lucide-react";
 import { downloadBookPdf } from "@/lib/pdfDownload";
+import { isPhysicalFormat, printStatusLabel, printStatusMessage, type PrintOrderSummary } from "@/lib/printStatus";
 import { useToast } from "@/hooks/use-toast";
 
-type OrderRecord = {
-  id: string;
+type OrderRecord = PrintOrderSummary & {
   bookId: string;
-  format: string;
-  status: string;
   amount: number;
 };
 
@@ -35,30 +33,43 @@ export default function OrderSuccess() {
       return;
     }
 
-    if (sessionId) {
-      fetch(`/api/checkout/session/${sessionId}`, { credentials: "include" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (data?.order) setOrder(data.order);
-          if (data?.paymentStatus) setPaymentStatus(data.paymentStatus);
-        })
-        .catch(() => {})
-        .finally(() => setLoading(false));
-      return;
-    }
-    if (!orderId) {
-      setLoading(false);
-      return;
-    }
-    fetch(`/api/orders/${orderId}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(setOrder)
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    const load = async () => {
+      try {
+        if (sessionId) {
+          const res = await fetch(`/api/checkout/session/${sessionId}`, { credentials: "include" });
+          const data = res.ok ? await res.json() : null;
+          if (!cancelled) {
+            if (data?.order) setOrder(data.order);
+            if (data?.paymentStatus) setPaymentStatus(data.paymentStatus);
+          }
+          return data?.order as OrderRecord | undefined;
+        }
+        if (!orderId) return undefined;
+        const res = await fetch(`/api/orders/${orderId}`, { credentials: "include" });
+        const data = res.ok ? await res.json() : null;
+        if (!cancelled && data) setOrder(data);
+        return data as OrderRecord | undefined;
+      } catch {
+        return undefined;
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+    const timer = window.setInterval(() => {
+      void load();
+    }, 8000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [orderId, sessionId, isSubscription]);
 
   const paid = order?.status === "paid" || paymentStatus === "paid";
   const digitalPaid = Boolean(order && order.format === "digital" && paid);
+  const physicalPaid = Boolean(order && isPhysicalFormat(order.format) && paid);
   const processing = Boolean(!isSubscription && (!order || !paid));
 
   const handleDownload = async () => {
@@ -75,7 +86,7 @@ export default function OrderSuccess() {
   };
 
   let title = "Payment Successful!";
-  let message = "Your print order is paid. We will manually review the book files before sending it to print, then email tracking when it ships.";
+  let message = printStatusMessage(order);
 
   if (isSubscription) {
     title = "Subscription Active!";
@@ -88,10 +99,13 @@ export default function OrderSuccess() {
     message = "We could not load this order. Open your library or try the checkout link again.";
   } else if (processing) {
     title = "Payment processing";
-    message = "Payment is still processing. The PDF download will be available after payment is verified.";
+    message = "Payment is still processing. Download and print updates appear after payment is verified.";
   } else if (digitalPaid) {
     title = "Payment Successful!";
     message = "Your digital keepsake is ready. Open the book and download the PDF.";
+  } else if (physicalPaid) {
+    title = order.fulfillmentStatus === "shipped" ? "Your book has shipped!" : "Payment Successful!";
+    message = printStatusMessage(order);
   }
 
   return (
@@ -121,7 +135,15 @@ export default function OrderSuccess() {
               <div className="flex justify-between"><span className="text-muted-foreground">Order ID</span><span className="font-mono">{order.id.slice(0, 8)}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Format</span><span className="capitalize">{order.format}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span>${(order.amount / 100).toFixed(2)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className={`capitalize font-medium ${paid ? "text-green-600" : "text-amber-700"}`}>{order.status}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Status</span><span className={`capitalize font-medium ${paid ? "text-green-600" : "text-amber-700"}`}>{physicalPaid ? printStatusLabel(order) : order.status}</span></div>
+              {physicalPaid && order.trackingNumber && (
+                <div className="flex justify-between gap-4"><span className="text-muted-foreground">Tracking</span><span className="font-medium text-right">{order.trackingCarrier ? `${order.trackingCarrier} · ` : ""}{order.trackingNumber}</span></div>
+              )}
+              {physicalPaid && order.trackingUrl && (
+                <div className="pt-2">
+                  <a className="text-primary underline" href={order.trackingUrl} target="_blank" rel="noreferrer">Track this shipment</a>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -145,6 +167,13 @@ export default function OrderSuccess() {
                 </Button>
               </Link>
             </>
+          )}
+          {physicalPaid && order && (
+            <Link href={`/book/${order.bookId}`}>
+              <Button size="lg" variant="outline" className="rounded-full" data-testid="button-open-book">
+                <BookOpen size={18} className="mr-2" /> Open book
+              </Button>
+            </Link>
           )}
           <Link href="/profile">
             <Button size="lg" variant={digitalPaid ? "outline" : "default"} className="rounded-full" data-testid="button-view-library">

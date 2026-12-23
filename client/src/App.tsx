@@ -13,6 +13,7 @@ import Terms from "@/pages/Terms";
 import Privacy from "@/pages/Privacy";
 import Refund from "@/pages/Refund";
 import OrderSuccess from "@/pages/OrderSuccess";
+import AdminPrintReview from "@/pages/AdminPrintReview";
 
 function Router() {
   return (
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/privacy" component={Privacy} />
       <Route path="/refund" component={Refund} />
       <Route path="/order/success" component={OrderSuccess} />
+      <Route path="/admin/print-review" component={AdminPrintReview} />
       <Route component={NotFound} />
     </Switch>
   );

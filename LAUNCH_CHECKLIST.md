@@ -14,7 +14,7 @@ TaleWeaver sells story-first family keepsake books: real people, real memories, 
 - Stripe checkout route creates payment sessions for digital/softcover/hardcover.
 - Stripe success page verifies the checkout session and marks the order paid even if the webhook is delayed.
 - Stripe shipping details are saved onto print orders when available.
-- Printed orders say manual review before print fulfillment.
+- Paid softcover and hardcover orders generate press-ready PDFs and wait for owner review before RPI Print submission.
 
 ## Required Replit Secrets before taking real customers
 Do not paste secret values into chat. Add them in Replit Secrets.
@@ -52,10 +52,14 @@ Generated book image storage (required in production):
 
 Development can omit the object storage variables and write generated illustrations under `.local-object-storage/`. Production refuses that local fallback.
 
-Later print fulfillment:
-- `LULU_CLIENT_KEY`
-- `LULU_CLIENT_SECRET`
-- `LULU_API_BASE_URL=https://api.sandbox.lulu.com`
+Print fulfillment (RPI Print):
+- `RPI_AUTH_HEADER` (dashboard Authorization Header; sandbox key first)
+- `RPI_WEBHOOK_SECRET`
+- `APP_PUBLIC_URL` (HTTPS origin used for the RPI webhook and local print-asset links)
+- `OWNER_EMAIL` for the print review screen
+- `RPI_AUTO_SUBMIT=false` (default; owner review is required)
+- Optional SKU overrides: `RPI_SOFTCOVER_SKU`, `RPI_HARDCOVER_SKU`
+- Object storage must mint HTTPS URLs RPI can download, or local signed `/api/print-assets/:token` links on `APP_PUBLIC_URL`
 
 ## Stripe setup needed
 - Use test mode first.
@@ -72,7 +76,10 @@ Later print fulfillment:
 - Confirm the success page shows order status as `paid`.
 - Confirm a paid digital order can download `GET /api/books/:id/pdf` and that unpaid owners cannot.
 - Confirm print orders keep shipping address.
-- Keep Lulu/manual print fulfillment in sandbox until PDF generation and manual review are tested.
+- Confirm Stripe Checkout shipping is limited to US and CA.
+- Run `npm run db:push` after pulling so order fulfillment and tracking columns exist.
+- Place a sandbox RPI Print order and confirm the webhook updates status and tracking.
+- Sign in as `OWNER_EMAIL` and approve the first live print orders at `/admin/print-review`.
 
 ## Recommended first sellable offer
 Sell digital first while print fulfillment is guarded:

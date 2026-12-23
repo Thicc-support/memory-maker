@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+import { AdminLayout } from "@/components/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/lib/auth";
@@ -56,7 +55,7 @@ export default function AdminPrintReview() {
       const res = await fetch("/api/admin/print-orders", { credentials: "include" });
       if (res.status === 401 || res.status === 403) {
         setOrders([]);
-        setError("This review screen is limited to the owner account.");
+        setError("This review screen is limited to admin accounts.");
         return;
       }
       if (!res.ok) throw new Error("Could not load print orders");
@@ -74,7 +73,7 @@ export default function AdminPrintReview() {
     if (authLoading) return;
     if (!user) {
       setLoading(false);
-      setError("Sign in with the owner account to review print orders.");
+      setError("Sign in with an admin account to review print orders.");
       return;
     }
     void load();
@@ -103,10 +102,9 @@ export default function AdminPrintReview() {
   };
 
   return (
-    <div className="min-h-screen">
-      <Navbar />
-      <section className="container mx-auto px-6 py-12">
-        <h1 className="font-heading text-4xl font-bold mb-2 text-primary-foreground">Print review</h1>
+    <AdminLayout>
+      <section>
+        <h2 className="font-heading text-2xl font-bold mb-2">Pending review</h2>
         <p className="text-muted-foreground mb-8">Review each paid print order before it is sent to RPI Print.</p>
 
         {error && <p className="mb-6 text-destructive" data-testid="text-review-error">{error}</p>}
@@ -224,7 +222,6 @@ export default function AdminPrintReview() {
           </div>
         )}
       </section>
-      <Footer />
-    </div>
+    </AdminLayout>
   );
 }

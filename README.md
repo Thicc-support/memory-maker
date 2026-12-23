@@ -45,7 +45,7 @@ Local development can omit the bucket variables and write files under `.local-ob
 - `RPI_AUTH_HEADER` — the dashboard **Authorization Header** value, including the `Basic` prefix. The key selects sandbox vs production.
 - `RPI_WEBHOOK_SECRET` — sandbox or production webhook secret from the API Keys page.
 - `APP_PUBLIC_URL` — public HTTPS origin, for example `https://taleweaver.example`.
-- `OWNER_EMAIL` — email of the owner/admin account that can open `/admin/print-review`.
+- `ADMIN_EMAILS` — comma-separated admin emails for `/admin`. `OWNER_EMAIL` is also accepted.
 - `RPI_AUTO_SUBMIT` — default `false`. Paid physical orders generate PDFs and wait in `pending_review` until the owner approves. Set `true` only to submit to RPI without review.
 - `RPI_SOFTCOVER_SKU` — default `BKPH_SCIW_STD_8.000x8.000IN_10PT_MT_40_100T_GLS_44`
 - `RPI_HARDCOVER_SKU` — default `BKPH_HCIW_STD_8.000x8.000IN_80C_MT_40_100T_GLS_44`
@@ -59,6 +59,16 @@ Register this webhook URL on each RPI order automatically when `APP_PUBLIC_URL` 
 `https://<your-app>/api/webhooks/rpi`
 
 RPI requires HTTPS and rejects localhost. After schema changes, run `npm run db:push`.
+
+## Admin dashboard
+
+1. Set `ADMIN_EMAILS` (or `OWNER_EMAIL`) to the owner’s login email.
+2. Create or sign in with that same email on the TaleWeaver site.
+3. Open `/admin`.
+
+The dashboard uses the existing email/password session. Admin pages and `/api/admin/*` routes check the allowlist on the server. Regular users receive 403.
+
+Admin sections: overview, orders, pending print review, print/fulfillment, customers, books, and CSV export.
 
 ## Tests
 

@@ -6,6 +6,7 @@ export interface AuthUser {
   name: string;
   createdAt: string | null;
   isOwner?: boolean;
+  isAdmin?: boolean;
 }
 
 let cachedUser: AuthUser | null = null;

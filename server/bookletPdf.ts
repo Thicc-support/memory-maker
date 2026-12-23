@@ -102,6 +102,19 @@ function drawHalfPage(
 
   const story = book.pages?.[page.storyIndex || 0];
   const image = images[page.storyIndex || 0];
+  if (story?.type === "action") {
+    if (image) drawFittedImage(doc, image, squareX, squareY, square, square);
+    doc.fillColor("#3d3126").font("Times-Bold").fontSize(18)
+      .text(story.caption || story.text || "", squareX + 12, squareY + square - 42, { width: square - 24, align: "center" });
+    doc.restore();
+    return;
+  }
+  if (story?.type === "front-matter" || story?.type === "end") {
+    doc.fillColor("#3d3126").font("Times-Bold").fontSize(16)
+      .text(story.text || "", squareX + 16, squareY + square / 2 - 12, { width: square - 32, align: "center" });
+    doc.restore();
+    return;
+  }
   const imageHeight = square * 0.62;
   if (image) {
     drawFittedImage(doc, image, squareX + 10, squareY + 10, square - 20, imageHeight);
@@ -132,7 +145,14 @@ export async function renderBookletPdf(
 ): Promise<Buffer> {
   const paper = PAPER[options?.paper === "a4" ? "a4" : "letter"];
   const sidesMode = options?.sides === "simplex" ? "simplex" : "duplex";
-  const bookletPages = buildBookletPages((book.pages || []).length);
+  const sourcePages = book.pages || [];
+  const bookletPages = sourcePages.some((page) => page.type)
+    ? sourcePages.map((page, index) => ({
+        kind: "story" as const,
+        storyIndex: index,
+      }))
+    : buildBookletPages(sourcePages.length);
+  while (bookletPages.length % 4 !== 0) bookletPages.push({ kind: "blank" as const, storyIndex: -1 });
   const imposed = bookletPrintOrder(imposeSaddleStitch(bookletPages.length), sidesMode);
   const images = await loadImages(book);
   const coverImage = images.find(Boolean) || null;

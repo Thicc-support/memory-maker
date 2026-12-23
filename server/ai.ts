@@ -2,6 +2,12 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
 import OpenAI from "openai";
 import { z } from "zod";
+import {
+  dedicationFromInterview,
+  planBookBody,
+  totalPagesForLength,
+  type PlannedBookPage,
+} from "@shared/bookPlan";
 
 // Decision #2 (Dec 22, 2026) provider and model defaults.
 export const DEFAULT_STORY_PROVIDER = "anthropic";
@@ -14,7 +20,7 @@ export const DEFAULT_OPENAI_STORY_MODEL = "gpt-6.2-sol";
 export const DEFAULT_OPENAI_IMAGE_MODEL = "gpt-image-2.6-flare";
 // Fine-detail OpenAI image override: OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst.
 export const OPENAI_IMAGE_SUNBURST_MODEL = "gpt-image-2.6-sunburst";
-export const DEFAULT_ANTHROPIC_MAX_TOKENS = 4096;
+export const DEFAULT_ANTHROPIC_MAX_TOKENS = 8192;
 export const DEFAULT_OPENAI_MAX_COMPLETION_TOKENS = 4096;
 
 type AnthropicMessagesClient = {
@@ -160,6 +166,7 @@ interface StoryInput {
   subject: string;
   bookType: string;
   bookLength?: string;
+  dedication?: string;
   style: string;
   interviewAnswers: Record<string, string>;
   messages: any[];
@@ -172,11 +179,7 @@ interface StoryInput {
 }
 
 export function pageCountForLength(bookLength?: string, recipientAge?: string): number {
-  const length = (bookLength || "").toLowerCase();
-  const age = (recipientAge || "").toLowerCase();
-  if (length.includes("epic") || length.includes("premium") || age.includes("8-12") || age.includes("13")) return 24;
-  if (length.includes("standard") || age.includes("4-7") || age.includes("6-8")) return 16;
-  return 10;
+  return totalPagesForLength(bookLength, recipientAge);
 }
 
 function buildStoryPrompt(input: StoryInput): string {
@@ -217,7 +220,9 @@ ${p.aiNotes ? `- Additional notes: ${p.aiNotes}` : ""}`;
     preferencesSection = `\n\nCUSTOMER CONTEXT: This customer has created ${input.customerPreferences.totalBooks} book(s) before. They enjoy themes like: ${(input.customerPreferences.preferredThemes || []).join(", ") || "various"}.`;
   }
 
-  return `You are a warm children's book author creating a personalized keepsake story. Write a children's book with EXACTLY ${pageCount} pages.
+  const plan = planBookBody(pageCount as 24 | 32 | 40);
+  const dedication = dedicationFromInterview(input.interviewAnswers, input.dedication);
+  return `You are a warm children's book author creating a personalized keepsake story. Plan a printed book of EXACTLY ${pageCount} pages.
 
 This product is story-first, not a generic fantasy generator and not a simple photo book. The book should honor a real person, group of people, family memory, career, service, trip, pet, or life event, then translate it into a child-friendly storybook.
 
@@ -228,7 +233,8 @@ Details:
 - Theme: ${input.theme || "Adventure"}
 - Subject/main character: ${input.subject || input.recipientName || "a brave child"}
 - Book type: ${input.bookType || "Story Book"}
-- Product length/tier: ${input.bookLength || "Standard Story"}
+- Product length/tier: ${input.bookLength || "32 pages"}
+- Dedication: ${dedication || "none provided"}
 - Visual style: ${input.style || "whimsical"}
 ${profileSection}${preferencesSection}
 
@@ -236,8 +242,10 @@ Interview answers from the person creating this book:
 ${interviewContext || chatContext || "No specific details provided."}
 
 Instructions:
-- Write exactly ${pageCount} pages of story text
-- Each page should be 2-3 sentences, appropriate for the recipient's age
+- The finished book has exactly ${pageCount} pages: 3 front-matter pages, ${plan.storyPages} story pages, ${plan.actionPages} action pages, and 1 closing page
+- Write exactly ${plan.storyPages} story pages of 2-3 sentences, appropriate for the recipient's age
+- Plan exactly ${plan.actionPages} action pages at natural peaks in the story. Each action page is illustration-only with a 1-4 word caption such as "Woohoo!" or "Splash!"
+- For each action page, give the story page number it should follow, the caption, and an image prompt
 - Make it warm, fun, and personal using the details provided
 - Keep the real person, people, career, service, trip, pet, or family memory at the center of the story
 - Use uploaded-photo descriptions or photo-related answers only as helpful references for people, places, uniforms, objects, and settings
@@ -249,8 +257,8 @@ Instructions:
 - If character profile details are provided, use them consistently (appearance, personality, interests)
 - If previous books exist for this character, naturally reference past adventures and show growth
 
-Return ONLY a JSON array with ${pageCount} objects, each having "text" and "pageNumber" fields.
-Example: [{"text": "Once upon a time...", "pageNumber": 1}, ...]`;
+Return ONLY JSON with this shape:
+{"storyPages":[{"pageNumber":1,"text":"..."}],"actionPages":[{"afterStoryPage":3,"caption":"Woohoo!","imagePrompt":"..."}]}`;
 }
 
 const storyPageSchema = z.object({
@@ -360,14 +368,99 @@ async function maybeMockDelay(envName: string): Promise<void> {
   }
 }
 
-export async function generateStory(input: StoryInput): Promise<Array<{ text: string; pageNumber: number }>> {
-  const pageCount = pageCountForLength(input.bookLength, input.recipientAge);
+function assembleBookPages(
+  input: StoryInput,
+  storyPages: Array<{ text: string; pageNumber: number }>,
+  actionPages: Array<{ afterStoryPage: number; caption: string; imagePrompt: string }>,
+): PlannedBookPage[] {
+  const total = pageCountForLength(input.bookLength, input.recipientAge) as 24 | 32 | 40;
+  const plan = planBookBody(total);
+  const dedication = dedicationFromInterview(input.interviewAnswers, input.dedication);
+  const pages: PlannedBookPage[] = [
+    { type: "front-matter", frontMatterKind: "title", text: input.title || `A book for ${input.recipientName || "you"}` },
+    { type: "front-matter", frontMatterKind: "dedication", text: dedication || `For ${input.recipientName || "you"}, with love.` },
+    { type: "front-matter", frontMatterKind: "belongs", text: `This book belongs to ${input.recipientName || "you"}.` },
+  ];
+
+  const actionsByStory = new Map<number, typeof actionPages>();
+  for (const action of actionPages.slice(0, plan.actionPages)) {
+    const key = Math.min(Math.max(1, action.afterStoryPage), plan.storyPages);
+    actionsByStory.set(key, [...(actionsByStory.get(key) || []), action]);
+  }
+
+  storyPages.slice(0, plan.storyPages).forEach((story, index) => {
+    pages.push({ type: "story", text: story.text });
+    for (const action of actionsByStory.get(index + 1) || []) {
+      pages.push({
+        type: "action",
+        text: action.caption,
+        caption: action.caption,
+        imagePrompt: action.imagePrompt,
+      });
+    }
+  });
+
+  while (pages.filter((page) => page.type === "action").length < plan.actionPages) {
+    const storyIndexes = pages.map((page, index) => page.type === "story" ? index : -1).filter((index) => index >= 0);
+    const insertAt = storyIndexes[Math.min(storyIndexes.length - 1, Math.floor(storyIndexes.length / 2))] ?? pages.length - 1;
+    pages.splice(insertAt + 1, 0, {
+      type: "action",
+      text: "Woohoo!",
+      caption: "Woohoo!",
+      imagePrompt: `High-energy moment from the story starring ${input.recipientName || "the hero"}`,
+    });
+  }
+
+  pages.push({ type: "end", text: "The End" });
+  return pages.slice(0, total);
+}
+
+function parseStoryPlan(content: string, storyCount: number): {
+  storyPages: Array<{ text: string; pageNumber: number }>;
+  actionPages: Array<{ afterStoryPage: number; caption: string; imagePrompt: string }>;
+} {
+  const unfenced = stripJsonFences(content);
+  const objectMatch = unfenced.match(/\{[\s\S]*\}/);
+  if (objectMatch) {
+    try {
+      const parsed = JSON.parse(objectMatch[0]) as {
+        storyPages?: Array<{ text: string; pageNumber?: number }>;
+        actionPages?: Array<{ afterStoryPage?: number; caption?: string; imagePrompt?: string }>;
+      };
+      if (Array.isArray(parsed.storyPages) && parsed.storyPages.length > 0) {
+        return {
+          storyPages: normalizeStoryPages(JSON.stringify(parsed.storyPages), storyCount),
+          actionPages: (parsed.actionPages || [])
+            .filter((page) => page.caption && page.imagePrompt)
+            .map((page) => ({
+              afterStoryPage: Number(page.afterStoryPage) || 1,
+              caption: String(page.caption).trim().split(/\s+/).slice(0, 4).join(" "),
+              imagePrompt: String(page.imagePrompt),
+            })),
+        };
+      }
+    } catch {
+      // Fall through to the legacy array parser.
+    }
+  }
+  return { storyPages: normalizeStoryPages(content, storyCount), actionPages: [] };
+}
+
+export async function generateStory(input: StoryInput): Promise<PlannedBookPage[]> {
+  const pageCount = pageCountForLength(input.bookLength, input.recipientAge) as 24 | 32 | 40;
+  const plan = planBookBody(pageCount);
   if (isAiMockEnabled()) {
     await maybeMockDelay("AI_MOCK_STORY_DELAY_MS");
-    return Array.from({ length: pageCount }, (_, index) => ({
+    const storyPages = Array.from({ length: plan.storyPages }, (_, index) => ({
       text: `Mock page ${index + 1} for ${input.recipientName || "the reader"}.`,
       pageNumber: index + 1,
     }));
+    const actionPages = Array.from({ length: plan.actionPages }, (_, index) => ({
+      afterStoryPage: Math.min(plan.storyPages, (index + 1) * 3),
+      caption: "Woohoo!",
+      imagePrompt: "A joyful high-energy story moment",
+    }));
+    return assembleBookPages(input, storyPages, actionPages);
   }
 
   const prompt = buildStoryPrompt(input);
@@ -376,7 +469,8 @@ export async function generateStory(input: StoryInput): Promise<Array<{ text: st
     ? await generateOpenAIStory(prompt)
     : await generateAnthropicStory(prompt);
 
-  return normalizeStoryPages(content, pageCount);
+  const parsed = parseStoryPlan(content, plan.storyPages);
+  return assembleBookPages(input, parsed.storyPages, parsed.actionPages);
 }
 
 function buildIllustrationPrompt(
@@ -385,7 +479,8 @@ function buildIllustrationPrompt(
   recipientName: string,
   theme: string,
   pageNumber: number,
-  totalPages: number
+  totalPages: number,
+  imagePrompt?: string,
 ): string {
   const stylePrompts: Record<string, string> = {
     classic: "elegant traditional storybook illustration, loose watercolor and ink, warm colors, detailed backgrounds, classic children's book art",
@@ -400,6 +495,8 @@ function buildIllustrationPrompt(
   return `Create a premium children's keepsake book illustration for page ${pageNumber} of ${totalPages}.
 
 Story text for this page: "${pageText}"
+${imagePrompt ? `Action-page image prompt: "${imagePrompt}"` : ""}
+${imagePrompt ? "This is a full-bleed action page. Leave the lower fifth of the image visually quieter so a short caption can sit there without covering faces." : ""}
 
 Theme: ${theme}
 Character name: ${recipientName}
@@ -509,7 +606,8 @@ export async function generateIllustration(
   recipientName: string,
   theme: string,
   pageNumber: number,
-  totalPages: number
+  totalPages: number,
+  imagePrompt?: string,
 ): Promise<string> {
   // TODO(fast-follow): accept uploaded character reference photo bytes and pass
   // them into generateGeminiIllustration() / generateOpenAIIllustration().
@@ -537,7 +635,7 @@ export async function generateIllustration(
     return MOCK_PNG_DATA_URL;
   }
 
-  const prompt = buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages);
+  const prompt = buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages, imagePrompt);
 
   const imageProvider = getImageProvider();
   if (imageProvider === "google" || imageProvider === "gemini") {

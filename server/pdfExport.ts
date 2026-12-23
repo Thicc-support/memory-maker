@@ -292,11 +292,36 @@ export async function renderBookPdf(book: PdfBook): Promise<Buffer> {
   });
   const finished = collectPdf(doc);
 
-  doc.addPage();
-  drawCoverPage(doc, book, loadedImages.find(Boolean) || null);
+  const hasFrontMatter = pages.some((page) => page.type === "front-matter");
+  if (!hasFrontMatter) {
+    doc.addPage();
+    drawCoverPage(doc, book, loadedImages.find(Boolean) || null);
+  }
 
   pages.forEach((page, index) => {
     doc.addPage();
+    if (page.type === "action") {
+      doc.rect(0, 0, PDF_PAGE_WIDTH, PDF_PAGE_HEIGHT).fill("#1f1a17");
+      if (loadedImages[index]) {
+        drawFittedImage(doc, loadedImages[index]!, 0, 0, PDF_PAGE_WIDTH, PDF_PAGE_HEIGHT);
+      }
+      doc.rect(0, PDF_PAGE_HEIGHT - 120, PDF_PAGE_WIDTH, 120).fill("#1f1a17");
+      doc.fillColor("#FFF8EE").font("Times-Bold").fontSize(32)
+        .text(page.caption || page.text || "", PAGE_MARGIN, PDF_PAGE_HEIGHT - 88, {
+          width: PDF_PAGE_WIDTH - PAGE_MARGIN * 2,
+          align: "center",
+        });
+      return;
+    }
+    if (page.type === "front-matter" || page.type === "end") {
+      doc.rect(0, 0, PDF_PAGE_WIDTH, PDF_PAGE_HEIGHT).fill("#FDFBF7");
+      doc.fillColor("#3d3126").font("Times-Bold").fontSize(page.type === "end" ? 32 : 24)
+        .text(page.text || "", PAGE_MARGIN, PDF_PAGE_HEIGHT / 2 - 24, {
+          width: PDF_PAGE_WIDTH - PAGE_MARGIN * 2,
+          align: "center",
+        });
+      return;
+    }
     drawStoryPage(doc, page, index + 1, pages.length, loadedImages[index]);
   });
 

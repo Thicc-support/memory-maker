@@ -19,6 +19,8 @@ interface BookPreviewModalProps {
     pages: Array<{
       text: string;
       image: string;
+      type?: "story" | "action" | "front-matter" | "end";
+      caption?: string;
     }>;
   } | null;
 }
@@ -121,7 +123,7 @@ export function BookPreviewModal({ isOpen, onClose, book }: BookPreviewModalProp
                         {/* Left Page (Text) */}
                         <div className="flex-1 flex items-center justify-center p-6 md:p-10 bg-[#fffdf9]">
                           <p className="font-heading text-lg md:text-xl leading-relaxed text-slate-700 text-center font-medium">
-                            "{currentContent.text}"
+                            {currentContent.type === "action" ? (currentContent.caption || currentContent.text) : currentContent.text}
                           </p>
                           <span className="absolute bottom-4 left-4 md:left-8 text-[10px] text-slate-300 font-mono">{currentPage * 2 + 1}</span>
                         </div>

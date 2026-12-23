@@ -140,11 +140,13 @@ describe("mocked provider SDK calls", () => {
     });
 
     const pages = await generateStory(storyInput());
-    assert.equal(pages.length, 10);
-    assert.equal(pages[0]?.text, "Page 1 of Mia's story.");
+    assert.equal(pages.length, 32);
+    assert.equal(pages[0]?.type, "front-matter");
+    assert.ok(pages.some((page) => page.type === "action"));
+    assert.equal(pages.at(-1)?.type, "end");
     assert.ok(captured);
     assert.equal(captured?.model, "claude-sonnet-5-6");
-    assert.equal(captured?.max_tokens, 4096);
+    assert.equal(captured?.max_tokens, 8192);
     assert.equal("temperature" in (captured || {}), false);
     assert.equal("top_p" in (captured || {}), false);
     assert.equal("top_k" in (captured || {}), false);
@@ -218,7 +220,7 @@ describe("mocked provider SDK calls", () => {
     });
 
     const pages = await generateStory(storyInput());
-    assert.equal(pages.length, 10);
+    assert.equal(pages.length, 32);
     assert.equal(storyBody?.model, "gpt-6.2-sol");
     assert.equal("temperature" in (storyBody || {}), false);
     assert.equal("max_tokens" in (storyBody || {}), false);
@@ -252,6 +254,21 @@ describe("mocked provider SDK calls", () => {
 
     await generateIllustration("Mia finds a lantern.", "whimsical", "Mia", "Adventure", 1, 10);
     assert.equal(captured?.model, "gemini-3.1-flash-image");
+  });
+});
+
+describe("book length plan", () => {
+  test("uses 24, 32, and 40 printed pages and suggests a length from age", async () => {
+    const { planBookBody, suggestedLengthForAge, totalPagesForLength } = await import("@shared/bookPlan");
+    assert.equal(suggestedLengthForAge("0-3 years"), 24);
+    assert.equal(suggestedLengthForAge("4-7 years"), 32);
+    assert.equal(suggestedLengthForAge("8-12 years"), 40);
+    assert.equal(totalPagesForLength("", "5"), 32);
+    assert.deepEqual(planBookBody(32), { totalPages: 32, frontMatter: 3, ending: 1, storyPages: 22, actionPages: 6 });
+    assert.ok(planBookBody(24).actionPages >= 4);
+    assert.equal(planBookBody(24).storyPages + planBookBody(24).actionPages + 4, 24);
+    assert.ok(planBookBody(40).actionPages >= 7);
+    assert.equal(planBookBody(40).storyPages + planBookBody(40).actionPages + 4, 40);
   });
 });
 

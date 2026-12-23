@@ -179,7 +179,9 @@ describe("RPI catalog math", () => {
     const spec = fallbackSpecForSku(DEFAULT_SOFTCOVER_SKU, "softcover");
     assert.equal(interiorPageCountForStory(10, spec), 20);
     assert.equal(interiorPageCountForStory(16, spec), 20);
-    assert.equal(interiorPageCountForStory(24, spec), 26);
+    assert.equal(interiorPageCountForStory(24, spec), 24);
+    assert.equal(interiorPageCountForStory(32, spec), 32);
+    assert.equal(interiorPageCountForStory(40, spec), 40);
   });
 
   test("computes 8x8 interior, spine, and cover sizes from the catalog spec", () => {

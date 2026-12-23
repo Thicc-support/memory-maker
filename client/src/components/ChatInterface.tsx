@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Sparkles, Send, User, Bot, Globe, Briefcase, Heart, Star, Book, Feather, Upload, Image as ImageIcon, HelpCircle, Map, Compass, Trophy, Target, Scroll, Clock, Hourglass } from "lucide-react";
 import { PhotoUpload } from "@/components/PhotoUpload";
+import { suggestedLengthForAge } from "@shared/bookPlan";
 import { Slider } from "@/components/ui/slider";
 
 interface Message {
@@ -209,7 +210,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     },
     askLength: () => {
        addMessage({
-        id: "q-length", role: "assistant", content: "Got it! How long would you like this story to be?", type: "length-select"
+        id: "q-length", role: "assistant", content: "Based on their age, I can suggest a length. You can keep the suggestion or pick another.", type: "length-select"
       });
     },
     askName: () => {
@@ -315,7 +316,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     if (waitingForInput === "custom_format") {
       setDraft(prev => ({ ...prev, bookType: input }));
       setWaitingForInput(null);
-      simulateTyping(steps.askLength);
+      simulateTyping(steps.askName);
       return;
     }
 
@@ -329,7 +330,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     if (waitingForInput === "custom_age") {
       setDraft(prev => ({ ...prev, recipientAge: input }));
       setWaitingForInput(null);
-      simulateTyping(steps.askTitle);
+      simulateTyping(steps.askLength);
       return;
     }
 
@@ -377,6 +378,10 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
       }
 
       if (lastAssistantMsg?.content.includes("special message")) {
+        setDraft(prev => ({
+          ...prev,
+          interviewAnswers: { ...prev.interviewAnswers, dedication: userAnswer },
+        }));
         addMessage({ id: Date.now().toString(), role: "assistant", content: "Perfect! I have everything I need to create your book. Click the button below to continue to style selection!" });
         setTimeout(onComplete, 2000);
         return;
@@ -528,7 +533,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
               {msg.type === "format-select" && (
                 <div className="ml-11 mt-3 flex flex-col gap-2 w-full max-w-xs">
                    <div 
-                      onClick={() => handleSelection("bookType", "Storybook", steps.askLength, index)}
+                      onClick={() => handleSelection("bookType", "Storybook", steps.askName, index)}
                       className="cursor-pointer bg-white border border-border p-3 rounded-xl hover:border-primary hover:bg-primary/5 transition-all flex gap-3 items-center"
                    >
                      <div className="bg-blue-100 text-blue-600 p-2 rounded-lg"><Book size={20} /></div>
@@ -538,7 +543,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
                      </div>
                    </div>
                    <div 
-                      onClick={() => handleSelection("bookType", "Rhyming Story", steps.askLength, index)}
+                      onClick={() => handleSelection("bookType", "Rhyming Story", steps.askName, index)}
                       className="cursor-pointer bg-white border border-border p-3 rounded-xl hover:border-primary hover:bg-primary/5 transition-all flex gap-3 items-center"
                    >
                      <div className="bg-purple-100 text-purple-600 p-2 rounded-lg"><Feather size={20} /></div>
@@ -548,7 +553,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
                      </div>
                    </div>
                    <div 
-                      onClick={() => handleSelection("bookType", "Something else", steps.askLength, index)}
+                      onClick={() => handleSelection("bookType", "Something else", steps.askName, index)}
                       className="cursor-pointer bg-white border border-border p-3 rounded-xl hover:border-primary hover:bg-primary/5 transition-all flex gap-3 items-center"
                    >
                      <div className="bg-slate-100 text-slate-600 p-2 rounded-lg"><HelpCircle size={20} /></div>
@@ -563,22 +568,25 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
               {msg.type === "length-select" && (
                 <div className="ml-11 mt-3 flex flex-col gap-2 w-full max-w-xs">
                    {[
-                      { id: "mini", icon: Clock, label: "Mini Keepsake", desc: "10 pages · best for toddlers or simple gifts" },
-                      { id: "standard", icon: Book, label: "Standard Story", desc: "16 pages · best starting point" },
-                      { id: "premium", icon: Hourglass, label: "Premium Keepsake", desc: "24 pages · deeper story for older kids or family legacy" }
-                   ].map(opt => (
+                      { id: "short", icon: Clock, label: "24 pages", desc: "24 printed pages · ages 0-3" },
+                      { id: "standard", icon: Book, label: "32 pages", desc: "32 printed pages · default, ages 4-7" },
+                      { id: "long", icon: Hourglass, label: "40 pages", desc: "40 printed pages · ages 8+" }
+                   ].map(opt => {
+                     const suggested = suggestedLengthForAge(draft.recipientAge) === Number(opt.label.split(" ")[0]);
+                     return (
                      <div 
                         key={opt.id}
-                        onClick={() => handleSelection("bookLength", opt.label, steps.askName, index)}
+                        onClick={() => handleSelection("bookLength", opt.label, steps.askTitle, index)}
                         className="cursor-pointer bg-white border border-border p-3 rounded-xl hover:border-primary hover:bg-primary/5 transition-all flex gap-3 items-center"
                      >
                        <div className="bg-orange-100 text-orange-600 p-2 rounded-lg"><opt.icon size={20} /></div>
                        <div>
                          <div className="font-bold text-sm">{opt.label}</div>
-                         <div className="text-xs text-muted-foreground">{opt.desc}</div>
+                         <div className="text-xs text-muted-foreground">{suggested ? `${opt.desc} · suggested` : opt.desc}</div>
                        </div>
                      </div>
-                   ))}
+                     );
+                   })}
                 </div>
               )}
 
@@ -588,7 +596,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
                      <Button 
                         key={opt} 
                         variant="outline" 
-                        onClick={() => handleSelection("recipientAge", opt, steps.askTitle, index)}
+                        onClick={() => handleSelection("recipientAge", opt, steps.askLength, index)}
                         className="justify-start h-auto py-3 px-4 hover:border-primary hover:bg-primary/5 transition-all text-left whitespace-normal"
                      >
                        {opt}

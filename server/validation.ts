@@ -27,6 +27,10 @@ export const draftPatchSchema = draftWriteSchema.partial().strict();
 const bookPageSchema = z.object({
   text: z.string().max(20000),
   image: z.string().max(15_000_000),
+  type: z.enum(["story", "action", "front-matter", "end"]).optional(),
+  caption: z.string().max(80).optional(),
+  imagePrompt: z.string().max(4000).optional(),
+  frontMatterKind: z.enum(["title", "dedication", "belongs"]).optional(),
 }).strict();
 
 export const bookWriteSchema = z.object({

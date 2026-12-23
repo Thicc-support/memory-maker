@@ -91,6 +91,8 @@ export const books = pgTable("books", {
   format: text("format").notNull().default("digital"),
   status: text("status").notNull().default("generated"),
   draftId: varchar("draft_id"),
+  shareToken: text("share_token"),
+  castUploadIds: text("cast_upload_ids").array().default([]),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -120,6 +122,8 @@ export const orders = pgTable("orders", {
   format: text("format").notNull(),
   status: text("status").notNull().default("pending"),
   amount: integer("amount").notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  creditCents: integer("credit_cents").notNull().default(0),
   stripeSessionId: text("stripe_session_id"),
   stripePaymentId: text("stripe_payment_id"),
   shippingAddress: jsonb("shipping_address").$type<OrderShippingAddress>(),
@@ -172,6 +176,9 @@ export const uploads = pgTable("uploads", {
   path: text("path").notNull(),
   mimeType: text("mime_type").notNull(),
   size: integer("size").notNull(),
+  retention: text("retention").notNull().default("delete"),
+  consentAt: timestamp("consent_at"),
+  personLabel: text("person_label"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -268,6 +275,8 @@ export type GenerationStoryPayload = {
   interviewAnswers?: Record<string, string>;
   messages?: unknown[];
   usageEventId?: string;
+  uploadIds?: string[];
+  cast?: Array<{ uploadId: string; name: string; role: string }>;
 };
 
 // Persistent book-generation jobs coordinated in Postgres across Autoscale instances.

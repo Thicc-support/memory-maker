@@ -17,7 +17,7 @@ export default function Terms() {
 
           <section>
             <h2 className="font-heading text-2xl font-bold mt-8 mb-3 text-primary-foreground">2. Eligibility & Children</h2>
-            <p>You must be 18 years or older to create an account, place orders, or provide payment information. TaleWeaver creates books <em>for</em> children but is purchased and operated by adults. Adults submitting content about a child confirm they are the parent or legal guardian and have authority to do so.</p>
+            <p>You must be 18 years or older to create an account, place orders, or provide payment information. TaleWeaver creates books starring adult family members, written for children to read, and the service is purchased and operated by adults. Adults submitting family details confirm they have authority to do so.</p>
           </section>
 
           <section>

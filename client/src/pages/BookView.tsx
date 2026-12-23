@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { BookPreview } from "@/components/BookPreview";
 import { useAuth } from "@/lib/auth";
 import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface PrintOrder {
   id: string;
@@ -21,6 +22,7 @@ interface Book {
   pages: Array<{ text: string; image: string }>;
   canDownloadPdf?: boolean;
   canDownloadBooklet?: boolean;
+  castUploadIds?: string[] | null;
   printOrders?: PrintOrder[];
 }
 
@@ -29,6 +31,7 @@ export default function BookView() {
   const { user, loading: authLoading } = useAuth();
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -68,6 +71,18 @@ export default function BookView() {
     );
   }
 
+  const createShareLink = async () => {
+    const res = await fetch(`/api/books/${book.id}/share`, { method: "POST", credentials: "include" });
+    if (!res.ok) return;
+    const data = await res.json();
+    setShareUrl(`${window.location.origin}${data.url}`);
+  };
+
+  const revokeShareLink = async () => {
+    await fetch(`/api/books/${book.id}/share`, { method: "DELETE", credentials: "include" });
+    setShareUrl(null);
+  };
+
   const handleFavorite = async () => {
     try {
       await fetch("/api/favorites", {
@@ -101,6 +116,16 @@ export default function BookView() {
             )}
           </div>
         ))}
+        <div className="mb-6 bg-white rounded-2xl border border-border p-5 flex flex-wrap gap-3 items-center">
+          <Button variant="outline" className="rounded-full" onClick={createShareLink}>Create share link</Button>
+          <Button variant="outline" className="rounded-full" onClick={revokeShareLink}>Revoke share link</Button>
+          {shareUrl && <a className="text-sm text-primary underline break-all" href={shareUrl}>{shareUrl}</a>}
+          {(book.castUploadIds || []).length > 0 && (
+            <Button className="rounded-full" onClick={() => window.location.assign(`/create?people=${(book.castUploadIds || []).join(",")}`)}>
+              Start a new story with this cast
+            </Button>
+          )}
+        </div>
         <BookPreview
           bookId={book.id}
           title={book.title}

@@ -7,6 +7,7 @@ import { Link, useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { getBookStyle } from "@shared/bookStyles";
 
 interface Draft {
   id: string;
@@ -78,6 +79,8 @@ export default function Profile() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [editingProfile, setEditingProfile] = useState<StoryProfile | null>(null);
   const [showNewProfile, setShowNewProfile] = useState(false);
+  const [savedPhotos, setSavedPhotos] = useState<Array<{ id: string; personLabel: string; image: string }>>([]);
+  const [selectedPeople, setSelectedPeople] = useState<string[]>([]);
   const [profileForm, setProfileForm] = useState({ name: "", relationship: "", age: "", personality: "", appearance: "", interests: "", catchphrases: "" });
   const { toast } = useToast();
 
@@ -102,6 +105,10 @@ export default function Profile() {
     fetch("/api/story-profiles", { credentials: "include" })
       .then(r => r.json())
       .then(setStoryProfiles)
+      .catch(() => {});
+    fetch("/api/saved-photos", { credentials: "include" })
+      .then(r => r.ok ? r.json() : [])
+      .then(setSavedPhotos)
       .catch(() => {});
   };
 
@@ -290,6 +297,58 @@ export default function Profile() {
           </div>
         )}
 
+        <section className="bg-white rounded-2xl border border-border p-6 mb-8">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 className="font-heading text-xl font-bold">My Cast</h2>
+              <p className="text-sm text-muted-foreground">Cast members you chose to keep for future books.</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" className="rounded-full" onClick={async () => {
+                await fetch("/api/saved-photos", { method: "DELETE", credentials: "include" });
+                setSavedPhotos([]);
+              }}>Delete all cast members</Button>
+              <Button variant="outline" className="rounded-full" onClick={async () => {
+                await fetch("/api/account", { method: "DELETE", credentials: "include" });
+                setLocation("/");
+              }}>Delete account</Button>
+            </div>
+          </div>
+          {savedPhotos.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No cast members yet.</p>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {savedPhotos.map((photo) => (
+                <div key={photo.id} className="border rounded-xl p-2">
+                  <label className="flex items-center gap-2 text-xs mb-2">
+                    <input
+                      type="checkbox"
+                      checked={selectedPeople.includes(photo.id)}
+                      onChange={(event) => setSelectedPeople((prev) => event.target.checked ? [...prev, photo.id] : prev.filter((id) => id !== photo.id))}
+                    />
+                    Include this cast member
+                  </label>
+                  <img src={photo.image} alt="" className="w-full aspect-square object-cover rounded-lg" />
+                  <p className="text-sm font-bold mt-2">{photo.personLabel}</p>
+                  <Button size="sm" variant="ghost" onClick={async () => {
+                    await fetch(`/api/uploads/${photo.id}`, { method: "DELETE", credentials: "include" });
+                    setSavedPhotos((prev) => prev.filter((item) => item.id !== photo.id));
+                  }}>Delete</Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {savedPhotos.length > 0 && (
+            <Button
+              className="rounded-full mt-4"
+              disabled={selectedPeople.length === 0}
+              onClick={() => setLocation(`/create?people=${selectedPeople.join(",")}`)}
+            >
+              Start a new story with this cast
+            </Button>
+          )}
+        </section>
+
         <Tabs defaultValue="books" className="w-full">
           <TabsList className="grid w-full max-w-2xl grid-cols-5 mb-8 bg-white border border-border p-1 rounded-full mx-auto md:mx-0">
             <TabsTrigger value="books" className="rounded-full" data-testid="tab-books">My Books</TabsTrigger>
@@ -324,7 +383,7 @@ export default function Profile() {
                       </div>
                       <div className="flex-1">
                         <h3 className="font-heading font-bold">{book.title}</h3>
-                        <p className="text-xs text-muted-foreground">{book.theme} · {book.style}</p>
+                        <p className="text-xs text-muted-foreground">{book.theme} · {getBookStyle(book.style).name}</p>
                       </div>
                     </div>
                     <p className="text-sm text-muted-foreground mb-3">{book.pages?.length || 0} pages</p>
@@ -343,7 +402,7 @@ export default function Profile() {
             <div className="mb-6 flex justify-between items-center">
               <div>
                 <h2 className="font-heading text-xl font-bold">Family & Character Profiles</h2>
-                <p className="text-sm text-muted-foreground">Create profiles for family members so the AI remembers them across books</p>
+                <p className="text-sm text-muted-foreground">Save the grown-ups who star in your books so the AI remembers them across stories. The child is the reader.</p>
               </div>
               <Button className="rounded-full" onClick={() => { setShowNewProfile(true); setEditingProfile(null); setProfileForm({ name: "", relationship: "", age: "", personality: "", appearance: "", interests: "", catchphrases: "" }); }} data-testid="button-new-profile">
                 <Plus size={16} className="mr-2" /> New Profile

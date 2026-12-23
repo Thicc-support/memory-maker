@@ -3,9 +3,11 @@ import pLimit from "p-limit";
 import type { GenerationJob, GenerationPageStatus, GenerationStoryPayload } from "@shared/schema";
 import { generateIllustration, generateStory, getImageProvider, getStoryProvider, pageCountForLength } from "./ai";
 import { persistGeneratedIllustration } from "./bookImages";
+import { consumeReferenceImages, readReferenceImageBlob } from "./uploads";
 import { pool } from "./db";
 import { completeAiUsage } from "./quotas";
 import { storage } from "./storage";
+import { resolveBookStyleKey } from "@shared/bookStyles";
 
 const WORKER_ID = `${os.hostname()}:${process.pid}`;
 const POLL_MS = 1500;
@@ -217,6 +219,13 @@ async function finishUsage(payload: GenerationStoryPayload, status: "success" | 
   }).catch(() => {});
 }
 
+async function releaseReferenceImages(job: GenerationJob): Promise<void> {
+  const payload = (job.storyPayload || {}) as GenerationStoryPayload;
+  const uploadIds = payload.uploadIds || [];
+  if (uploadIds.length === 0) return;
+  await consumeReferenceImages(storage, uploadIds, job.userId);
+}
+
 async function markJobFailed(job: GenerationJob, error: string, pageStatuses?: GenerationPageStatus[]) {
   const statuses = pageStatuses || job.pageStatuses || [];
   const counts = countStatuses(statuses);
@@ -229,6 +238,9 @@ async function markJobFailed(job: GenerationJob, error: string, pageStatuses?: G
     completedAt: new Date(),
     updatedAt: new Date(),
     workerId: null,
+  });
+  await releaseReferenceImages(job).catch((err) => {
+    console.error("Failed to delete reference images after generation failure:", err);
   });
 }
 
@@ -243,7 +255,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
   }, HEARTBEAT_MS);
 
   try {
-    const style = payload.selectedStyle || "whimsical";
+    const style = resolveBookStyleKey(payload.selectedStyle);
     const theme = payload.theme || "Adventure";
     const recipientName = payload.recipientName || "the reader";
     let bookId = job.bookId;
@@ -259,13 +271,14 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           recipientName,
           recipientAge: payload.recipientAge || "5",
           theme,
-          subject: payload.subject || recipientName,
+          subject: payload.subject || "the grown-up family member",
           bookType: payload.bookType || "Story Book",
           bookLength: payload.bookLength || "32 pages",
           dedication: payload.dedication,
           style,
           interviewAnswers: payload.interviewAnswers || {},
           messages: payload.messages || [],
+          cast: (payload.cast || []).map((person) => ({ ...person, hasReferenceImage: true })),
           profileContext: await loadProfileContext(job.userId, payload.profileId),
           customerPreferences: customerInsightsData ? {
             preferredThemes: customerInsightsData.preferredThemes as string[],
@@ -293,6 +306,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
         format: "digital",
         status: "generating",
         draftId: payload.draftId || null,
+        castUploadIds: payload.uploadIds || [],
       });
       bookId = created.id;
       await storage.updateGenerationJob(job.id, {
@@ -338,14 +352,24 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           await setPageStatus(jobId, pageIndex, { pageNumber: pageIndex + 1, status: "completed", error: null });
           return;
         }
+        const references = [];
+        for (const uploadId of payload.uploadIds || []) {
+          const upload = await storage.getUpload(uploadId);
+          if (!upload || upload.userId !== job!.userId) continue;
+          const bytes = await readReferenceImageBlob(upload.path);
+          if (!bytes) continue;
+          references.push({ mimeType: upload.mimeType, base64: bytes.toString("base64") });
+        }
         const imageResult = await generateIllustration(
           page.caption || page.text,
           style,
-          recipientName,
+          payload.subject || "the grown-up family member",
           theme,
           pageIndex + 1,
           pages.length,
           page.imagePrompt,
+          references,
+          (payload.cast || []).map((person) => ({ name: person.name, role: person.role })),
         );
         const objectKey = await persistGeneratedIllustration({
           userId: job!.userId,
@@ -416,6 +440,9 @@ export async function processGenerationJob(jobId: string): Promise<void> {
       updatedAt: new Date(),
       workerId: null,
     });
+    await releaseReferenceImages(job).catch((err) => {
+      console.error("Failed to delete reference images after generation:", err);
+    });
     await finishUsage(payload, "success", started);
   } catch (err) {
     console.error("Book generation job failed:", redactForLog(err));
@@ -423,6 +450,12 @@ export async function processGenerationJob(jobId: string): Promise<void> {
     if (latest && latest.status === "running") {
       const storageIssue = err instanceof Error && /object storage/i.test(err.message);
       await markJobFailed(latest, storageIssue ? safeErrorMessage("storage") : safeErrorMessage("generic"));
+    }
+    const latestJob = await storage.getGenerationJob(jobId);
+    if (latestJob) {
+      await releaseReferenceImages(latestJob).catch((releaseErr) => {
+        console.error("Failed to delete reference images after generation error:", releaseErr);
+      });
     }
     await finishUsage(payload, "error", started);
   } finally {

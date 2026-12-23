@@ -19,7 +19,7 @@ export function FAQ() {
         <AccordionItem value="item-1">
           <AccordionTrigger className="text-lg font-bold">What kinds of books can I make?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            You can make books about a real person, couple, pet, family, career, military service, travel adventure, childhood memory, life lesson, or family tradition. The book is story-first: photos help with details, but the heart is the person and memory.
+            TaleWeaver books star the adult family members: Mom, Dad, grandparents, aunts, and uncles. The child is the reader. You can tell a career story, a trip, a life lesson, or a family tradition about that grown-up. Photos help with details, but the heart is the person and memory.
           </AccordionContent>
         </AccordionItem>
 
@@ -40,7 +40,7 @@ export function FAQ() {
         <AccordionItem value="item-4">
           <AccordionTrigger className="text-lg font-bold">Do I get to choose the title and cover?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            Yes. You can choose from suggested titles or write your own, then pick the cover direction and illustration style before generating the book.
+            Yes. You can choose from suggested titles or write your own, then pick the cover direction and illustration style before generating the book. The style is saved with that book.
           </AccordionContent>
         </AccordionItem>
 
@@ -48,6 +48,13 @@ export function FAQ() {
           <AccordionTrigger className="text-lg font-bold">Do I get to preview the book?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
             Yes. You can preview the generated book and edit pages before ordering. This is especially important for real family stories, names, places, and memories.
+          </AccordionContent>
+        </AccordionItem>
+
+        <AccordionItem value="item-photos-deleted">
+          <AccordionTrigger className="text-lg font-bold">What happens to my cast photos?</AccordionTrigger>
+          <AccordionContent className="text-muted-foreground text-base leading-relaxed">
+            Your photos, your choice. You can delete them right after your book is made, or save them privately to My Cast to make more books. Each saved cast member stays in My Cast. You can choose your cast for a new story, and you can delete any cast member, or all of them, from your account.
           </AccordionContent>
         </AccordionItem>
 

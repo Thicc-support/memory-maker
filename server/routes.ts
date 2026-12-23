@@ -14,6 +14,7 @@ import {
 } from "./fulfillment";
 import { isAdminUser } from "./owner";
 import { getObjectStorage } from "./objectStorage";
+import { resolveBookStyleKey } from "@shared/bookStyles";
 import { registerAdminRoutes } from "./adminRoutes";
 import {
   parseBody,
@@ -33,6 +34,11 @@ import {
 } from "./validation";
 import { completeAiUsage, enforceAiQuota, QuotaExceededError } from "./quotas";
 import { loadBookPageImage, persistGeneratedIllustration, presentBook } from "./bookImages";
+import { randomBytes } from "crypto";
+import { EXAMPLE_BOOKS, OCCASIONS, examplesForOccasion, getExampleBook } from "@shared/examples";
+import { quoteBookOrder } from "./pricing";
+import { signSavedPhotoUrl, verifySavedPhotoSignature } from "./savedPhotoUrls";
+import { deleteReferenceImageBlob } from "./uploads";
 import {
   canDownloadBookPdf,
   canDownloadBooklet,
@@ -55,12 +61,42 @@ import {
   handlePhotoUpload,
   isUploadId,
   publicUploadPath,
+  readReferenceImageBlob,
+  referenceObjectKey,
   resolveUploadDiskPath,
   sanitizeOriginalFilename,
   unlinkUploadedFile,
   validateUploadedImage,
 } from "./uploads";
 
+
+async function resolveCast(userId: string, draftData: Record<string, any>) {
+  const requested = Array.isArray(draftData.cast) ? draftData.cast : [];
+  const ids = collectUploadIds(draftData);
+  const cast = [];
+  for (const uploadId of ids) {
+    const upload = await storage.getUpload(uploadId);
+    if (!upload || upload.userId !== userId) continue;
+    const requestedMember = requested.find((member: { uploadId?: string }) => member.uploadId === uploadId);
+    cast.push({
+      uploadId,
+      name: String(requestedMember?.name || upload.personLabel || upload.filename || "Saved person").slice(0, 120),
+      role: String(requestedMember?.role || "character").slice(0, 120),
+    });
+  }
+  return cast;
+}
+
+function collectUploadIds(draftData: Record<string, any>): string[] {
+  const raw = [
+    ...(Array.isArray(draftData.uploadIds) ? draftData.uploadIds : []),
+    ...(Array.isArray(draftData.photos) ? draftData.photos : []),
+  ];
+  const ids = raw
+    .map((value) => String(value).split("/").pop() || "")
+    .filter((value) => isUploadId(value));
+  return [...new Set(ids)].slice(0, 5);
+}
 
 function routeParam(req: Request, name: string): string {
   const value = req.params[name];
@@ -155,7 +191,12 @@ export async function registerRoutes(
     try {
       const body = parseBody(draftWriteSchema, req.body, res);
       if (!body) return;
-      const draft = await storage.createDraft({ ...body, userId: req.user!.id, title: body.title || "Untitled Story" });
+      const draft = await storage.createDraft({
+        ...body,
+        selectedStyle: body.selectedStyle ? resolveBookStyleKey(body.selectedStyle) : body.selectedStyle,
+        userId: req.user!.id,
+        title: body.title || "Untitled Story",
+      });
       res.status(201).json(draft);
     } catch (err) { next(err); }
   });
@@ -168,7 +209,10 @@ export async function registerRoutes(
       }
       const body = parseBody(draftPatchSchema, req.body, res);
       if (!body) return;
-      const updated = await storage.updateDraft(routeParam(req, "id"), body);
+      const updated = await storage.updateDraft(routeParam(req, "id"), {
+        ...body,
+        selectedStyle: body.selectedStyle ? resolveBookStyleKey(body.selectedStyle) : body.selectedStyle,
+      });
       res.json(updated);
     } catch (err) { next(err); }
   });
@@ -414,8 +458,8 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Forbidden" });
       }
 
-      const filePath = resolveUploadDiskPath(uploadRecord.path);
-      if (!filePath || !fs.existsSync(filePath)) {
+      const bytes = await readReferenceImageBlob(uploadRecord.path);
+      if (!bytes) {
         return res.status(404).json({ message: "Photo not found" });
       }
 
@@ -423,7 +467,84 @@ export async function registerRoutes(
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Cache-Control", "private, no-store");
       res.setHeader("Content-Disposition", "inline");
-      res.sendFile(filePath);
+      res.send(bytes);
+    } catch (err) { next(err); }
+  });
+
+  app.patch("/api/uploads/:id/retention", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const uploadId = routeParam(req, "id");
+      const retention = req.body?.retention === "save" ? "save" : "delete";
+      const personLabel = typeof req.body?.personLabel === "string" ? req.body.personLabel.slice(0, 120) : null;
+      const updated = await storage.updateUploadRetention(uploadId, req.user!.id, {
+        retention,
+        consentAt: new Date(),
+        personLabel,
+      });
+      if (!updated) return res.status(404).json({ message: "Photo not found" });
+      res.json({
+        id: updated.id,
+        retention: updated.retention,
+        consentAt: updated.consentAt,
+        personLabel: updated.personLabel,
+      });
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/saved-photos", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const saved = (await storage.getUploadsByUser(req.user!.id)).filter((upload) => upload.retention === "save");
+      res.json(saved.map((upload) => ({
+        id: upload.id,
+        personLabel: upload.personLabel || upload.filename,
+        consentAt: upload.consentAt,
+        image: signSavedPhotoUrl(upload.id, req.user!.id),
+      })));
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/saved-photos/:id/image", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const uploadId = routeParam(req, "id");
+      const userId = String(req.query.uid || "");
+      const expires = String(req.query.expires || "");
+      const sig = String(req.query.sig || "");
+      if (!verifySavedPhotoSignature(uploadId, userId, expires, sig)) {
+        return res.status(403).json({ message: "Signed photo link is invalid or expired" });
+      }
+      const uploadRecord = await storage.getUpload(uploadId);
+      if (!uploadRecord || uploadRecord.userId !== userId || uploadRecord.retention !== "save") {
+        return res.status(404).json({ message: "Photo not found" });
+      }
+      const bytes = await readReferenceImageBlob(uploadRecord.path);
+      if (!bytes) return res.status(404).json({ message: "Photo not found" });
+      res.setHeader("Content-Type", uploadRecord.mimeType);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.send(bytes);
+    } catch (err) { next(err); }
+  });
+
+  app.delete("/api/saved-photos", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const saved = (await storage.getUploadsByUser(req.user!.id)).filter((upload) => upload.retention === "save");
+      for (const upload of saved) {
+        const claimed = await storage.claimUpload(upload.id, req.user!.id);
+        if (claimed) await deleteReferenceImageBlob(claimed.path);
+      }
+      res.json({ deleted: saved.length });
+    } catch (err) { next(err); }
+  });
+
+  app.delete("/api/account", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const owned = await storage.getUploadsByUser(req.user!.id);
+      for (const upload of owned) {
+        await deleteReferenceImageBlob(upload.path);
+      }
+      await storage.deleteUserAccount(req.user!.id);
+      req.logout?.(() => {});
+      res.json({ message: "Account deleted" });
     } catch (err) { next(err); }
   });
 
@@ -468,6 +589,9 @@ export async function registerRoutes(
         }
       }
 
+      const retention = req.body?.retention === "save" ? "save" : "delete";
+      const personLabel = typeof req.body?.personLabel === "string" ? req.body.personLabel.slice(0, 120) : null;
+      const consentAt = new Date();
       const results = [];
       for (const { file, mimeType } of validated) {
         const uploadRecord = await storage.createUpload({
@@ -476,10 +600,26 @@ export async function registerRoutes(
           path: file.filename,
           mimeType,
           size: file.size,
+          retention,
+          consentAt,
+          personLabel,
         });
+        const objectKey = referenceObjectKey(req.user!.id, uploadRecord.id, mimeType);
+        const diskPath = resolveUploadDiskPath(file.filename);
+        if (!diskPath) {
+          await storage.claimUpload(uploadRecord.id, req.user!.id);
+          throw Object.assign(new Error("Invalid upload filename"), { status: 400 });
+        }
+        const bytes = await fs.promises.readFile(diskPath);
+        await getObjectStorage().putObject(objectKey, bytes, mimeType);
+        await storage.updateUploadPath(uploadRecord.id, objectKey);
+        await unlinkUploadedFile(file.filename);
         results.push({
           ...uploadRecord,
-          path: publicUploadPath(uploadRecord.id),
+          retention,
+          consentAt,
+          personLabel,
+          path: retention === "save" ? signSavedPhotoUrl(uploadRecord.id, req.user!.id) : publicUploadPath(uploadRecord.id),
         });
       }
 
@@ -518,11 +658,11 @@ export async function registerRoutes(
           recipientName: draftData.recipientName || "the reader",
           recipientAge: draftData.recipientAge || "5",
           theme: draftData.theme || "Adventure",
-          subject: draftData.subject || draftData.recipientName || "a brave child",
+          subject: draftData.subject || "the grown-up family member",
           bookType: draftData.bookType || "Story Book",
           bookLength: draftData.bookLength || "32 pages",
           dedication: draftData.interviewAnswers?.dedication,
-          style: draftData.selectedStyle || "whimsical",
+          style: draftData.selectedStyle || "animated-movie",
           interviewAnswers: draftData.interviewAnswers || {},
           messages: draftData.messages || [],
         }),
@@ -538,7 +678,7 @@ export async function registerRoutes(
     try {
       const body = parseBody(generateIllustrationSchema, req.body, res);
       if (!body) return;
-      const { pageText, style, recipientName, theme, pageNumber, totalPages } = body;
+      const { pageText, style, recipientName, subject, theme, pageNumber, totalPages } = body;
 
       const imageUrl = await runWithAiQuota(
         req,
@@ -549,8 +689,8 @@ export async function registerRoutes(
         getImageProvider(),
         () => generateIllustration(
           pageText,
-          style || "whimsical",
-          recipientName || "the character",
+          style || "animated-movie",
+          subject || recipientName || "the grown-up family member",
           theme || "Adventure",
           pageNumber || 1,
           totalPages || 8
@@ -615,19 +755,21 @@ export async function registerRoutes(
           error: null,
           storyPayload: {
             draftId: draftId || null,
-            selectedStyle: selectedStyle || draftData.selectedStyle || "whimsical",
+            selectedStyle: selectedStyle || draftData.selectedStyle || "animated-movie",
             profileId: profileId || null,
             title: draftData.title || `Book for ${draftData.recipientName || "the reader"}`,
             recipientName: draftData.recipientName || "the reader",
             recipientAge: draftData.recipientAge || "5",
             theme: draftData.theme || "Adventure",
-            subject: draftData.subject || draftData.recipientName || "a brave child",
+            subject: draftData.subject || "the grown-up family member",
             bookType: draftData.bookType || "Story Book",
             bookLength: draftData.bookLength || "32 pages",
             dedication: draftData.interviewAnswers?.dedication,
             interviewAnswers: draftData.interviewAnswers || {},
             messages: draftData.messages || [],
             usageEventId: eventId,
+            uploadIds: collectUploadIds(draftData),
+            cast: await resolveCast(req.user!.id, draftData),
           },
         });
 
@@ -698,6 +840,7 @@ export async function registerRoutes(
       }
 
       const text = newText || pages[pageIndex].text;
+      const draft = book.draftId ? await storage.getDraft(book.draftId) : undefined;
       const imageUrl = await runWithAiQuota(
         req,
         res,
@@ -707,8 +850,8 @@ export async function registerRoutes(
         getImageProvider(),
         () => generateIllustration(
           pages[pageIndex].caption || text,
-          book.style || "whimsical",
-          book.recipientName || "the character",
+          book.style || "animated-movie",
+          draft?.subject || "the grown-up family member",
           book.theme || "Adventure",
           pageIndex + 1,
           pages.length,
@@ -1056,6 +1199,115 @@ export async function registerRoutes(
 
       await storage.updateUser(req.user!.id, { password: newHash });
       res.json({ message: "Password updated successfully" });
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/examples", (_req: Request, res: Response) => {
+    res.json(EXAMPLE_BOOKS.map(({ pages, ...book }) => ({ ...book, cover: pages[0]?.image || "" })));
+  });
+
+  app.get("/api/examples/:slug", (req: Request, res: Response) => {
+    const book = getExampleBook(routeParam(req, "slug"));
+    if (!book) return res.status(404).json({ message: "Example not found" });
+    res.json(book);
+  });
+
+  app.get("/api/examples/:slug/pdf", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const book = getExampleBook(routeParam(req, "slug"));
+      if (!book) return res.status(404).json({ message: "Example not found" });
+      const pdf = await renderBookPdf({
+        id: `example-${book.slug}`,
+        userId: "examples",
+        title: book.title,
+        recipientName: book.recipientName,
+        theme: book.theme,
+        style: book.style,
+        pages: book.pages,
+      });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="${book.slug}.pdf"`);
+      res.send(pdf);
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/occasions/:slug", (req: Request, res: Response) => {
+    const occasion = OCCASIONS.find((item) => item.slug === routeParam(req, "slug"));
+    if (!occasion) return res.status(404).json({ message: "Occasion not found" });
+    res.json({ ...occasion, examples: examplesForOccasion(occasion.slug) });
+  });
+
+  app.get("/api/books/:id/quote", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const book = await storage.getBook(routeParam(req, "id"));
+      if (!book || book.userId !== req.user!.id) return res.status(404).json({ message: "Book not found" });
+      const format = String(req.query.format || "hardcover") as "digital" | "softcover" | "hardcover";
+      if (!["digital", "softcover", "hardcover"].includes(format)) {
+        return res.status(400).json({ message: "Unknown book format" });
+      }
+      const prior = await storage.getOrdersByBook(req.user!.id, book.id);
+      const paidDigital = prior.some((order) => order.status === "paid" && order.format === "digital");
+      const alreadyCredited = prior.some((order) => order.status === "paid" && (order.creditCents || 0) > 0);
+      const user = await storage.getUser(req.user!.id);
+      res.json(quoteBookOrder({
+        format,
+        quantity: Number(req.query.quantity || 1),
+        paidDigitalCents: paidDigital ? 1999 : 0,
+        alreadyCredited,
+        subscriptionTier: user?.subscriptionTier,
+      }));
+    } catch (err) { next(err); }
+  });
+
+  app.post("/api/books/:id/share", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const book = await storage.getBook(routeParam(req, "id"));
+      if (!book || book.userId !== req.user!.id) return res.status(404).json({ message: "Book not found" });
+      const token = book.shareToken || randomBytes(24).toString("base64url");
+      const updated = await storage.updateBook(book.id, { shareToken: token });
+      res.json({ token, url: `/share/${token}`, book: updated });
+    } catch (err) { next(err); }
+  });
+
+  app.delete("/api/books/:id/share", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const book = await storage.getBook(routeParam(req, "id"));
+      if (!book || book.userId !== req.user!.id) return res.status(404).json({ message: "Book not found" });
+      await storage.updateBook(book.id, { shareToken: null });
+      res.json({ message: "Share link revoked" });
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/share/:token", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const book = await storage.getBookByShareToken(routeParam(req, "token"));
+      if (!book) return res.status(404).json({ message: "Preview not found" });
+      res.json({
+        id: book.id,
+        title: book.title,
+        pages: (book.pages || []).map((page, index) => ({
+          ...page,
+          image: page.image ? `/api/share/${routeParam(req, "token")}/pages/${index}/image` : "",
+        })),
+        canDownloadPdf: false,
+        canDownloadBooklet: false,
+        viewOnly: true,
+      });
+    } catch (err) { next(err); }
+  });
+
+  app.get("/api/share/:token/pages/:pageIndex/image", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const book = await storage.getBookByShareToken(routeParam(req, "token"));
+      if (!book) return res.status(404).json({ message: "Preview not found" });
+      const pageIndex = Number.parseInt(routeParam(req, "pageIndex"), 10);
+      const image = book.pages?.[pageIndex]?.image || "";
+      if (!image) return res.status(404).json({ message: "Page image not found" });
+      const stored = await loadBookPageImage(image);
+      if (!stored) return res.status(404).json({ message: "Page image not found" });
+      res.setHeader("Content-Type", stored.contentType);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.send(stored.body);
     } catch (err) { next(err); }
   });
 

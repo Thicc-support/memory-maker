@@ -205,7 +205,7 @@ script/      Build scripts (Vite + esbuild bundling)
 - **Tagline ideas**: "Your family's stories, beautifully told." / "Custom storybooks for the people you love."
 - **Visual feel**: Warm, hand-crafted, storybook. Cream/off-white backgrounds, deep ink text, occasional muted accents (terracotta, sage, dusty blue). NOT slick SaaS purple/blue gradients. NOT cartoony or childish — these are keepsakes for adults to give.
 - **Voice**: Warm, sincere, a little literary. Speak to the emotional value, not the tech. Avoid "AI" as a feature in the headline — the AI is the magic behind the curtain, not the product. The product is the *story*.
-- **Photography/illustration style**: Loose watercolor + ink line, slightly textured paper background. Avoid 3D Pixar look or generic anime.
+- **Photography/illustration style**: Loose watercolor + ink line, slightly textured paper background. Avoid generic anime. A separate Animated Movie option uses a warm polished 3D animated feature-film cartoon look.
 
 ---
 

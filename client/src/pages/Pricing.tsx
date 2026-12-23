@@ -65,7 +65,7 @@ export default function Pricing() {
             Simple pricing for family storybooks
           </h1>
           <p className="text-muted-foreground text-lg max-w-3xl mx-auto">
-            Create a story-first keepsake about a real person, memory, trip, career, service, or family adventure. Start digital now, then order print when the book looks right.
+            Create a story-first keepsake starring a grown-up in the family: a memory, trip, career, service, or family adventure the child can read about. Start digital now, then order print when the book looks right.
           </p>
         </div>
 
@@ -123,7 +123,7 @@ export default function Pricing() {
         <div className="max-w-4xl mx-auto bg-white/70 rounded-2xl border border-border p-8 text-center">
           <h2 className="font-heading text-2xl font-bold mb-2 text-primary-foreground">What customers are buying</h2>
           <p className="text-muted-foreground mb-6">
-            Not a generic photo book. Not a random AI fairy tale. A personal children’s book about someone real — written from the memories, details, and photos the customer shares.
+            Not a generic photo book. Not a random AI fairy tale. A personal book starring a real grown-up in the family, written for the child who will read it.
           </p>
           <div className="grid md:grid-cols-3 gap-4 text-sm">
             <div className="rounded-xl bg-primary/5 border border-primary/10 p-4">Dad's career story</div>

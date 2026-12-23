@@ -5,7 +5,7 @@ export function ProcessSteps() {
     {
       icon: <MessageSquare size={32} />,
       title: "1. Tell the real story",
-      description: "Answer simple questions about the person, trip, career, service, memory, or family adventure. Upload helpful photos if you have them."
+      description: "Tell us which grown-up the book is about. The child is the reader."
     },
     {
       icon: <BookText size={32} />,

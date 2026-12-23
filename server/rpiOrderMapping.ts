@@ -123,7 +123,7 @@ export function buildRpiCreateOrderRequest(options: {
     orderItems: [
       {
         sku: skuForFormat(options.order.format, env),
-        quantity: 1,
+        quantity: Math.max(1, options.order.quantity || 1),
         retailPrice: retailPriceFromCents(options.order.amount),
         itemDescription: clip(options.bookTitle || "TaleWeaver keepsake", 255),
         product: {

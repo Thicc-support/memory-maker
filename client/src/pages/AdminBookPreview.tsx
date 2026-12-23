@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { AdminLayout } from "@/components/AdminLayout";
+import { getBookStyle } from "@shared/bookStyles";
 
 export default function AdminBookPreview() {
   const params = useParams<{ id: string }>();
@@ -18,7 +19,7 @@ export default function AdminBookPreview() {
         <div className="space-y-6">
           <div>
             <h2 className="font-heading text-3xl font-bold">{book.title}</h2>
-            <p className="text-muted-foreground">{book.customer?.email} · {book.recipientName || "No recipient"}</p>
+            <p className="text-muted-foreground">{book.customer?.email} · {book.recipientName || "No recipient"} · {getBookStyle(book.style).name}</p>
           </div>
           <div className="grid md:grid-cols-2 gap-4">
             {(book.pages || []).map((page: any, index: number) => (

@@ -11,6 +11,7 @@ import {
 } from "./bookImages";
 import { assertSafeObjectKey, getObjectStorage } from "./objectStorage";
 import { storage } from "./storage";
+import { getBookStyle } from "@shared/bookStyles";
 
 export const PDF_PAGE_WIDTH = 612;
 export const PDF_PAGE_HEIGHT = 792;
@@ -20,7 +21,7 @@ export const PDF_CHECKOUT_MESSAGE =
 const PAGE_MARGIN = 48;
 const MAX_PDF_IMAGE_BYTES = 12 * 1024 * 1024;
 const APP_IMAGE_RE = /^\/api\/books\/([^/?#]+)\/pages\/(\d+)\/image(?:\?.*)?$/;
-const PUBLIC_IMAGE_RE = /^\/images\/[a-zA-Z0-9._/-]+$/;
+const PUBLIC_IMAGE_RE = /^\/(?:images|examples)\/[a-zA-Z0-9._/-]+$/;
 
 export type PdfBook = Pick<Book, "id" | "userId" | "title" | "recipientName" | "theme" | "style" | "pages">;
 
@@ -109,7 +110,7 @@ export async function loadPdfPageImage(options: {
     return loadPdfPageImage({ ...options, pageIndex: nestedIndex, image: nested });
   }
 
-  if (image.startsWith("/images/")) {
+  if (image.startsWith("/images/") || image.startsWith("/examples/")) {
     return loadPublicImage(image);
   }
 
@@ -196,7 +197,7 @@ function drawCoverPage(doc: PDFKit.PDFDocument, book: PdfBook, coverImage: Buffe
     cursorY = doc.y + 8;
   }
 
-  const meta = [book.theme, book.style].filter(Boolean).join("  ·  ");
+  const meta = [book.theme, book.style ? getBookStyle(book.style).name : null].filter(Boolean).join("  ·  ");
   if (meta) {
     doc.font("Times-Roman").fontSize(12).fillColor("#6b5b4b").text(meta, PAGE_MARGIN, cursorY, {
       width: PDF_PAGE_WIDTH - PAGE_MARGIN * 2,

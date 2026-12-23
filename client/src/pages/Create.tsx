@@ -9,46 +9,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { useSearch } from "wouter";
-
-const BOOK_STYLES = [
-  {
-    id: "classic",
-    title: "Classic Timeless",
-    description: "Elegant leather-bound aesthetic with serif typography.",
-    image: "/images/style-classic.png",
-  },
-  {
-    id: "whimsical",
-    title: "Playful & Whimsical",
-    description: "Bright colors and fun illustrations perfect for kids.",
-    image: "/images/style-whimsical.png",
-  },
-  {
-    id: "modern",
-    title: "Clean Modern",
-    description: "Minimalist design with bold shapes and ample whitespace.",
-    image: "/images/style-modern.png",
-  },
-  {
-    id: "fantasy",
-    title: "Epic Fantasy",
-    description: "Magical atmosphere with dramatic lighting and detail.",
-    image: "/images/style-fantasy.png",
-  },
-  {
-    id: "family",
-    title: "Family Memories",
-    description: "Warm, nostalgic scrapbook style perfect for real-life adventures.",
-    image: "/images/style-family.png",
-  },
-];
+import { DEFAULT_BOOK_STYLE, getBookStyle } from "@shared/bookStyles";
+import { StylePicker } from "@/components/StylePicker";
 
 export default function Create() {
   const [step, setStep] = useState<"chat" | "style" | "generating" | "preview">("chat");
   const [showAuth, setShowAuth] = useState(false);
   const [lastSaved, setLastSaved] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
+  const [selectedStyle, setSelectedStyle] = useState<string | null>(DEFAULT_BOOK_STYLE);
   const [selectedCoverOption, setSelectedCoverOption] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [loadedDraft, setLoadedDraft] = useState<any>(null);
@@ -79,6 +48,40 @@ export default function Create() {
     const params = new URLSearchParams(searchString);
     const draftParam = params.get("draft");
     const profileParam = params.get("profile");
+    const templateParam = params.get("template");
+    const styleParam = params.get("style");
+    const peopleParam = params.get("people");
+    if (styleParam) {
+      setSelectedStyle(getBookStyle(styleParam).key);
+    }
+
+    if (peopleParam && user) {
+      const ids = peopleParam.split(",").map((id) => id.trim()).filter(Boolean).slice(0, 5);
+      setLoadedDraft({
+        photos: ids.map((id) => `/api/uploads/${id}`),
+        interviewAnswers: {},
+      });
+    }
+
+    if (templateParam) {
+      fetch(`/api/examples/${templateParam}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((example) => {
+          if (!example) return;
+          setLoadedDraft({
+            title: example.title,
+            recipientName: example.recipientName,
+            recipientAge: example.age,
+            subject: example.subject,
+            theme: example.theme,
+            bookLength: example.bookLength,
+            selectedStyle: example.style,
+            interviewAnswers: { dedication: example.dedication, templateSummary: example.summary },
+          });
+          setSelectedStyle(styleParam ? getBookStyle(styleParam).key : getBookStyle(example.style).key);
+        })
+        .catch(() => {});
+    }
 
     if (profileParam && user) {
       setSelectedProfileId(profileParam);
@@ -89,9 +92,7 @@ export default function Create() {
             setSelectedProfile(profile);
             setDraftData((prev: any) => ({
               ...prev,
-              recipientName: profile.name,
-              recipientAge: profile.age || "",
-              subject: profile.name,
+              subject: profile.relationship || profile.name,
             }));
           }
         })
@@ -154,23 +155,27 @@ export default function Create() {
           selectedStyle,
           step,
           progress: step === "chat" ? 30 : step === "style" ? 60 : 90,
-          interviewAnswers: {
-            ...(draftData.interviewAnswers || {}),
-            coverSubject: draftData.coverSubject,
-            coverMood: draftData.coverMood,
-            coverSetting: draftData.coverSetting,
-            selectedCoverOption,
-          },
+          interviewAnswers: Object.fromEntries(
+            Object.entries({
+              ...(draftData.interviewAnswers || {}),
+              coverSubject: draftData.coverSubject,
+              coverMood: draftData.coverMood,
+              coverSetting: draftData.coverSetting,
+              selectedCoverOption,
+            }).filter(([, value]) => typeof value === "string"),
+          ),
           messages: draftData.messages || [],
+          photos: draftData.photos || [],
         };
 
         if (draftId) {
-          await fetch(`/api/drafts/${draftId}`, {
+          const res = await fetch(`/api/drafts/${draftId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
             credentials: "include",
           });
+          if (!res.ok) throw new Error("Draft save failed");
         } else {
           const res = await fetch("/api/drafts", {
             method: "POST",
@@ -178,6 +183,7 @@ export default function Create() {
             body: JSON.stringify(body),
             credentials: "include",
           });
+          if (!res.ok) throw new Error("Draft save failed");
           const created = await res.json();
           setDraftId(created.id);
         }
@@ -267,7 +273,9 @@ export default function Create() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           draftId,
-          selectedStyle: selectedStyle || "whimsical",
+          photos: draftData.photos || [],
+          cast: draftData.cast || [],
+          selectedStyle: selectedStyle || DEFAULT_BOOK_STYLE,
           recipientName: draftData.recipientName,
           recipientAge: draftData.recipientAge,
           theme: draftData.theme,
@@ -351,19 +359,19 @@ export default function Create() {
     {
       id: "storybook-portrait",
       title: "Storybook Portrait",
-      description: `${draftData.coverSubject || draftData.recipientName || "The main character"} in a ${draftData.coverMood || "warm and magical"} scene, with the title large and clear.`,
+      description: `${draftData.coverSubject || draftData.subject || "The grown-up star"} in a ${draftData.coverMood || "warm and magical"} scene, with the title large and clear.`,
       bg: "from-amber-100 via-orange-50 to-pink-100",
     },
     {
       id: "memory-scene",
       title: "Memory Scene",
       description: `A full illustrated moment set in ${draftData.coverSetting || "a meaningful place"}, designed to feel like a real family keepsake.`,
-      bg: "from-emerald-100 via-teal-50 to-sky-100",
+      bg: "from-emerald-100 via-teal-50 to-cyan-100",
     },
     {
       id: "magical-adventure",
       title: "Magical Adventure",
-      description: `A more imaginative cover with glowing details, soft storybook texture, and ${draftData.recipientName || "the child"} as the hero.`,
+      description: `A more imaginative cover with glowing details, soft storybook texture, and ${draftData.subject || "the grown-up"} as the star.`,
       bg: "from-indigo-100 via-purple-50 to-fuchsia-100",
     },
   ];
@@ -469,9 +477,9 @@ export default function Create() {
 
             {availableProfiles.length > 0 && (
               <div className="mb-8 bg-white p-6 rounded-2xl border border-border shadow-sm max-w-2xl mx-auto">
-                <h3 className="font-heading font-bold text-lg mb-2">Create this book for a Story Profile?</h3>
+                <h3 className="font-heading font-bold text-lg mb-2">Star a saved grown-up profile?</h3>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Select a profile so the AI remembers their personality and continues their story.
+                  Select the adult this book is about so the AI remembers their personality. The child remains the reader.
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -490,9 +498,7 @@ export default function Create() {
                       onClick={() => {
                         setSelectedProfileId(p.id);
                         setSelectedProfile(p);
-                        if (!draftData.recipientName) {
-                          setDraftData((prev: any) => ({ ...prev, recipientName: p.name, subject: p.name }));
-                        }
+                        setDraftData((prev: any) => ({ ...prev, subject: p.relationship || p.name }));
                       }}
                       className={cn(
                         "px-4 py-2 rounded-full border text-sm font-medium transition-all",
@@ -515,43 +521,8 @@ export default function Create() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-              {BOOK_STYLES.map((style) => (
-                <div
-                  key={style.id}
-                  onClick={() => setSelectedStyle(style.id)}
-                  data-testid={`card-style-${style.id}`}
-                  className={cn(
-                    "group cursor-pointer rounded-xl border-2 overflow-hidden transition-all duration-300 relative bg-white",
-                    selectedStyle === style.id
-                      ? "border-primary ring-4 ring-primary/10 scale-[1.02] shadow-xl"
-                      : "border-transparent hover:border-slate-200 hover:shadow-lg shadow-sm"
-                  )}
-                >
-                  <div className="aspect-[2/3] relative overflow-hidden bg-slate-100">
-                    <img
-                      src={style.image}
-                      alt={style.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    {selectedStyle === style.id && (
-                      <div className="absolute inset-0 bg-primary/20 flex items-center justify-center backdrop-blur-[1px]">
-                        <div className="bg-white rounded-full p-2 shadow-lg">
-                          <Check className="w-6 h-6 text-primary" strokeWidth={3} />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <h3 className="font-heading font-semibold text-lg mb-1 group-hover:text-primary transition-colors">
-                      {style.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {style.description}
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <div className="mb-12">
+              <StylePicker selectedStyle={selectedStyle} onSelect={setSelectedStyle} />
             </div>
 
             <div className="flex justify-center gap-4">

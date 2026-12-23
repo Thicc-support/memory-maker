@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import fs from "fs";
 import path from "path";
@@ -19,6 +19,7 @@ export type StoredObject = {
 export interface ObjectStorageAdapter {
   putObject(key: string, body: Buffer, contentType: string): Promise<void>;
   getObject(key: string): Promise<StoredObject | null>;
+  deleteObject(key: string): Promise<void>;
   getSignedGetUrl?(key: string, expiresInSeconds: number): Promise<string>;
 }
 
@@ -89,6 +90,12 @@ class LocalObjectStorageAdapter implements ObjectStorageAdapter {
       throw err;
     }
   }
+
+  async deleteObject(key: string): Promise<void> {
+    const filePath = localObjectPath(key);
+    await fs.promises.unlink(filePath).catch(() => {});
+    await fs.promises.unlink(`${filePath}.meta.json`).catch(() => {});
+  }
 }
 
 class S3ObjectStorageAdapter implements ObjectStorageAdapter {
@@ -133,6 +140,13 @@ class S3ObjectStorageAdapter implements ObjectStorageAdapter {
       }
       throw err;
     }
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({
+      Bucket: this.bucket,
+      Key: assertSafeObjectKey(key),
+    }));
   }
 }
 

@@ -231,10 +231,11 @@ describe("API hardening", () => {
     const draftRes = await fetch(`${baseUrl}/api/drafts`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: ownerCookie },
-      body: JSON.stringify({ title: "Owner draft" }),
+      body: JSON.stringify({ title: "Owner draft", selectedStyle: "claymation" }),
     });
     assert.equal(draftRes.status, 201);
-    const draft = await draftRes.json() as { id: string };
+    const draft = await draftRes.json() as { id: string; selectedStyle: string };
+    assert.equal(draft.selectedStyle, "claymation");
 
     const patchMassAssign = await fetch(`${baseUrl}/api/drafts/${draft.id}`, {
       method: "PATCH",

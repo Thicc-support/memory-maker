@@ -17,6 +17,7 @@ export interface IStorage {
 
   getBooksByUser(userId: string): Promise<Book[]>;
   getBook(id: string): Promise<Book | undefined>;
+  getBookByShareToken(token: string): Promise<Book | undefined>;
   createBook(book: InsertBook): Promise<Book>;
   updateBook(id: string, data: Partial<InsertBook>): Promise<Book | undefined>;
 
@@ -43,6 +44,9 @@ export interface IStorage {
   getUploadsByUser(userId: string): Promise<Upload[]>;
   getUploadsCreatedBefore(cutoff: Date, limit: number): Promise<Upload[]>;
   claimUpload(id: string, userId?: string): Promise<Upload | undefined>;
+  updateUploadPath(id: string, path: string): Promise<void>;
+  updateUploadRetention(id: string, userId: string, data: { retention: string; consentAt: Date; personLabel?: string | null }): Promise<Upload | undefined>;
+  deleteUserAccount(userId: string): Promise<void>;
   claimExpiredUpload(id: string, cutoff: Date): Promise<Upload | undefined>;
 
   getStoryProfilesByUser(userId: string): Promise<StoryProfile[]>;
@@ -119,6 +123,11 @@ export class DatabaseStorage implements IStorage {
 
   async getBook(id: string): Promise<Book | undefined> {
     const [book] = await db.select().from(books).where(eq(books.id, id));
+    return book;
+  }
+
+  async getBookByShareToken(token: string): Promise<Book | undefined> {
+    const [book] = await db.select().from(books).where(eq(books.shareToken, token));
     return book;
   }
 
@@ -280,8 +289,36 @@ export class DatabaseStorage implements IStorage {
     return db
       .select()
       .from(uploads)
-      .where(or(isNull(uploads.createdAt), lt(uploads.createdAt, cutoff)))
+      .where(and(
+        or(isNull(uploads.createdAt), lt(uploads.createdAt, cutoff)),
+        eq(uploads.retention, "delete"),
+      ))
       .limit(limit);
+  }
+
+  async updateUploadPath(id: string, path: string): Promise<void> {
+    await db.update(uploads).set({ path }).where(eq(uploads.id, id));
+  }
+
+  async updateUploadRetention(id: string, userId: string, data: { retention: string; consentAt: Date; personLabel?: string | null }): Promise<Upload | undefined> {
+    const [updated] = await db.update(uploads).set({
+      retention: data.retention,
+      consentAt: data.consentAt,
+      personLabel: data.personLabel ?? null,
+    }).where(and(eq(uploads.id, id), eq(uploads.userId, userId))).returning();
+    return updated;
+  }
+
+  async deleteUserAccount(userId: string): Promise<void> {
+    await db.delete(generationJobs).where(eq(generationJobs.userId, userId));
+    await db.delete(orders).where(eq(orders.userId, userId));
+    await db.delete(favorites).where(eq(favorites.userId, userId));
+    await db.delete(books).where(eq(books.userId, userId));
+    await db.delete(drafts).where(eq(drafts.userId, userId));
+    await db.delete(storyProfiles).where(eq(storyProfiles.userId, userId));
+    await db.delete(customerInsights).where(eq(customerInsights.userId, userId));
+    await db.delete(uploads).where(eq(uploads.userId, userId));
+    await db.delete(users).where(eq(users.id, userId));
   }
 
   async claimUpload(id: string, userId?: string): Promise<Upload | undefined> {

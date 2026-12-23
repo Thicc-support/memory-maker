@@ -83,14 +83,14 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     {
       id: "welcome",
       role: "assistant",
-      content: "Hi! I'm TaleWeaver. I'm going to help you turn a real person, memory, trip, career, or family story into a magical children's book. Let's start with the most important question:",
+      content: "Hi! I'm TaleWeaver. These books star a grown-up in the family, such as Mom, Dad, a grandparent, aunt, or uncle, so a child can read about them. Let's start with the most important question:",
       type: "text"
     },
     {
       id: "q1",
       role: "assistant",
-      content: "Who will this book be given to?",
-      type: "recipient-select"
+      content: "Who is this book about?",
+      type: "subject-select"
     }
   ]);
   const [input, setInput] = useState("");
@@ -99,20 +99,21 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   const [draft, setDraft] = useState({
-    recipient: "",
-    recipientRelationship: "",
-    subject: "",
-    theme: "",
-    bookType: "",
-    bookLength: "",
-    recipientName: "",
-    recipientAge: "",
-    title: "",
+    recipient: initialDraft?.recipient || "",
+    recipientRelationship: initialDraft?.recipientRelationship || "",
+    subject: initialDraft?.subject || "",
+    theme: initialDraft?.theme || "",
+    bookType: initialDraft?.bookType || "",
+    bookLength: initialDraft?.bookLength || "",
+    recipientName: initialDraft?.recipientName || "",
+    recipientAge: initialDraft?.recipientAge || "",
+    title: initialDraft?.title || "",
     coverSubject: "",
     coverMood: "",
     coverSetting: "",
-    photos: [] as string[],
-    interviewAnswers: {} as Record<string, string>,
+    photos: (initialDraft?.photos || []) as string[],
+    cast: (initialDraft?.cast || []) as Array<{ uploadId: string; name: string; role: string }>,
+    interviewAnswers: (initialDraft?.interviewAnswers || {}) as Record<string, string>,
     messages: [] as any[],
   });
 
@@ -127,6 +128,11 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
   useEffect(() => {
     onUpdateDraft(draft);
   }, [draft, onUpdateDraft]);
+
+  useEffect(() => {
+    if (!initialDraft?.photos?.length) return;
+    setDraft((prev) => ({ ...prev, photos: initialDraft.photos }));
+  }, [initialDraft]);
 
   const addMessage = (msg: Message) => {
     setMessages(prev => [...prev, msg]);
@@ -157,7 +163,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     if (value === "Someone else") {
       addMessage({ id: Date.now().toString(), role: "user", content: "Someone else" });
       simulateTyping(() => {
-         addMessage({ id: Date.now().toString(), role: "assistant", content: "No problem! Who is it for? (e.g. 'My Teacher', 'Best Friend')", type: "text" });
+         addMessage({ id: Date.now().toString(), role: "assistant", content: key === "subject" ? "Which grown-up is this book about?" : "Who is the child reader?", type: "text" });
          setWaitingForInput(key === 'subject' ? "custom_subject" : "custom_recipient");
       });
       return;
@@ -172,7 +178,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
       return;
     }
 
-    // Special logic for "A Child" in recipient -> asks for specific relationship
+    // The reader is the child. Ask how they are related to the grown-up star.
     if (key === "recipient" && value === "A Child") {
       setDraft(prev => ({ ...prev, [key]: value }));
       addMessage({ id: Date.now().toString(), role: "user", content: value });
@@ -195,7 +201,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     },
     askSubject: () => {
       addMessage({
-        id: "q-subject", role: "assistant", content: "Who or what is this book mainly about?", type: "subject-select"
+        id: "q-reader", role: "assistant", content: "Who is the reader? The child is the audience, not the star of the book.", type: "recipient-select"
       });
     },
     askTheme: () => {
@@ -215,13 +221,13 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     },
     askName: () => {
       addMessage({
-        id: "q-name", role: "assistant", content: "Perfect. Now, what is the name of the person this book is for?", type: "text"
+        id: "q-name", role: "assistant", content: "Perfect. What is the name of the child who will read this book?", type: "text"
       });
       setWaitingForInput("recipient_name");
     },
     askAge: () => {
       addMessage({
-        id: "q-age", role: "assistant", content: "And how old is the recipient? This helps us tailor the reading difficulty to match their age.", type: "age-select"
+        id: "q-age", role: "assistant", content: "And how old is the child who will read it? This helps us match the reading level.", type: "age-select"
       });
     },
     askTitle: () => {
@@ -231,7 +237,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     },
     askCoverSubject: () => {
       addMessage({
-        id: "q-cover-subject", role: "assistant", content: "Now let’s design the cover. What should be on the cover? For example: the child with Grandpa under an oak tree, the family pet, a magical doorway, or a favorite memory scene.", type: "text"
+        id: "q-cover-subject", role: "assistant", content: "Now let’s design the cover. What should be on the cover? For example: Mom in her work clothes, Grandpa in the garden, or another favorite scene starring the grown-up.", type: "text"
       });
       setWaitingForInput("cover_subject");
     },
@@ -247,7 +253,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     },
     askPhotos: () => {
       addMessage({
-        id: "q-photos", role: "assistant", content: "Almost there! You can upload one-time character reference images if you have them — for example a photo of the person so the illustrations can match their likeness. These images are used only to illustrate the book and are deleted from our servers after use.", type: "photo-upload"
+        id: "q-photos", role: "assistant", content: "Almost there! Choose your cast. You can include cast members from My Cast or add someone new. Your photos, your choice: delete them right after your book is made, or save them privately to make more books.", type: "photo-upload"
       });
     },
     startInterview: () => {
@@ -255,7 +261,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
         id: "q-interview-start", role: "assistant", content: "Thanks! Now the fun part begins. I'm going to ask you a few questions to write the story.", type: "text"
       });
       
-      const theme = draft.theme; // Captured from closure, might be slightly risky but likely ok due to rerender. Better to access via ref if needed, but draft state updates should trigger re-render.
+      const theme = draft.theme; // Captured from closure. Better to access via ref if needed, but draft state updates should trigger re-render.
       // Wait, draft state updates trigger re-render of ChatInterface. But startInterview is defined inside the component function scope.
       // When handleSelection calls simulateTyping(steps.askFormat), 'steps' is from the scope where handleSelection was defined (current render).
       // So 'draft' inside 'steps' refers to the draft state of the CURRENT render.
@@ -288,21 +294,21 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     if (waitingForInput === "custom_recipient") {
       setDraft(prev => ({ ...prev, recipient: input }));
       setWaitingForInput(null);
-      simulateTyping(steps.askSubject);
+      simulateTyping(steps.askName);
       return;
     }
 
     if (waitingForInput === "custom_recipient_detail") {
       setDraft(prev => ({ ...prev, recipientRelationship: input }));
       setWaitingForInput(null);
-      simulateTyping(steps.askSubject);
+      simulateTyping(steps.askName);
       return;
     }
 
     if (waitingForInput === "custom_subject") {
       setDraft(prev => ({ ...prev, subject: input }));
       setWaitingForInput(null);
-      simulateTyping(steps.askTheme);
+      simulateTyping(steps.askSubject);
       return;
     }
 
@@ -387,7 +393,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
         return;
       }
 
-      addMessage({ id: Date.now().toString(), role: "assistant", content: "That's wonderful! Is there a special message or dedication you'd like to include?" });
+      addMessage({ id: Date.now().toString(), role: "assistant", content: `That's wonderful! Is there a special message or dedication you'd like to include? If you skip this, we can write: For ${draft.recipientName || "the reader"}, so you can read about ${draft.subject || "the grown-up"}.` });
     });
   };
 
@@ -433,11 +439,11 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
               {/* Interactive Elements (Only show for latest assistant message) */}
               {msg.type === "recipient-select" && (
                 <div className="ml-11 mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-md">
-                   {["A Child", "Mom", "Dad", "Grandparent", "Aunt", "Uncle", "Family Heritage", "Someone else"].map(opt => (
+                   {["A Child", "Someone else"].map(opt => (
                      <Button 
                         key={opt} 
                         variant="outline" 
-                        onClick={() => handleSelection("recipient", opt, steps.askSubject, index)}
+                        onClick={() => handleSelection("recipient", opt, steps.askName, index)}
                         className="justify-start h-auto py-3 px-4 hover:border-primary hover:bg-primary/5 transition-all text-left whitespace-normal"
                      >
                        {opt}
@@ -452,7 +458,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
                      <Button 
                         key={opt} 
                         variant="outline" 
-                        onClick={() => handleSelection("recipientRelationship", opt, steps.askSubject, index)}
+                        onClick={() => handleSelection("recipientRelationship", opt, steps.askName, index)}
                         className="justify-start h-auto py-3 px-4 hover:border-primary hover:bg-primary/5 transition-all text-left whitespace-normal"
                      >
                        {opt}
@@ -483,11 +489,11 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
 
               {msg.type === "subject-select" && (
                 <div className="ml-11 mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 w-full max-w-md">
-                   {["A Child", "Mom", "Dad", "Grandparent", "Aunt", "Uncle", "The Whole Family", "Family Heritage", "A Pet", "Someone else"].map(opt => (
+                   {["Mom", "Dad", "Grandparent", "Aunt", "Uncle", "Someone else"].map(opt => (
                      <Button 
                         key={opt} 
                         variant="outline" 
-                        onClick={() => handleSelection("subject", opt, steps.askTheme, index)}
+                        onClick={() => handleSelection("subject", opt, steps.askSubject, index)}
                         className="justify-start h-auto py-3 px-4 hover:border-primary hover:bg-primary/5 transition-all text-left whitespace-normal"
                      >
                        {opt}
@@ -628,9 +634,9 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
               {msg.type === "title-select" && (
                 <div className="ml-11 mt-3 flex flex-col gap-2 w-full max-w-md">
                    {[
-                      `${draft.recipientName || "My Child"}'s Magical Memory`,
-                      `The Day ${draft.recipientName || "We"} Became the Hero`,
-                      `A Story for ${draft.recipientName || "Someone Special"}`,
+                      `My ${draft.subject || "Mom"}, the Hero`,
+                      `${draft.subject || "Dad"}'s Story`,
+                      `A Book About ${draft.subject || "Someone Special"}`,
                    ].map(opt => (
                      <div
                         key={opt}
@@ -705,12 +711,14 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
               {msg.type === "photo-upload" && messages.indexOf(msg) === messages.length - 1 && (
                 <div className="ml-11 mt-3 w-full max-w-md bg-white p-4 rounded-xl border border-border">
                   <PhotoUpload
-                    label="Upload character reference images"
-                    description="One-time likeness references for the illustrations. Deleted from our servers after use."
+                    label="Choose your cast"
+                    description="Your photos, your choice: delete them right after your book is made, or save them privately to make more books."
+                    initialUploadIds={(draft.photos || []).map((url) => url.split("/").pop() || "").filter(Boolean)}
                     onPhotosChange={(urls) => setDraft(prev => ({ ...prev, photos: urls }))}
+                    onCastChange={(cast) => setDraft(prev => ({ ...prev, cast }))}
                   />
                   <Button size="sm" onClick={() => {
-                    addMessage({ id: Date.now().toString(), role: "user", content: "Photos added or skipped" });
+                    addMessage({ id: Date.now().toString(), role: "user", content: "Cast chosen or skipped" });
                     simulateTyping(steps.startInterview);
                   }} className="mt-4 w-full rounded-full">
                     Done Uploading

@@ -169,8 +169,38 @@ export function getUploadTtlMs(): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_UPLOAD_TTL_MS;
 }
 
+export function referenceObjectKey(userId: string, uploadId: string, mimeType: string): string {
+  const ext = MIME_TO_EXT[mimeType] || ".img";
+  return `uploads/references/${userId}/${uploadId}${ext}`;
+}
+
+export function isReferenceObjectKey(storedPath: string): boolean {
+  return storedPath.startsWith("uploads/references/");
+}
+
 export async function deleteReferenceImageBlob(storedPath: string): Promise<void> {
+  if (isReferenceObjectKey(storedPath)) {
+    const { getObjectStorage } = await import("./objectStorage");
+    await getObjectStorage().deleteObject(storedPath);
+    return;
+  }
   await unlinkUploadedFile(storedPath);
+}
+
+export async function readReferenceImageBlob(storedPath: string): Promise<Buffer | null> {
+  if (isReferenceObjectKey(storedPath)) {
+    const { getObjectStorage } = await import("./objectStorage");
+    const stored = await getObjectStorage().getObject(storedPath);
+    return stored?.body || null;
+  }
+  const filePath = resolveUploadDiskPath(storedPath);
+  if (!filePath) return null;
+  try {
+    const fs = await import("fs");
+    return await fs.promises.readFile(filePath);
+  } catch {
+    return null;
+  }
 }
 
 type UploadStore = {
@@ -201,12 +231,9 @@ export async function consumeReferenceImage(
   return deleteClaimedUpload(store, uploadId, userId);
 }
 
-// TODO(fast-follow): generationJobs.ts / ai.ts still do not read these blobs
-// or call consumeReferenceImages() after illustration. Pass owned reference
-// photo bytes into generateIllustration(), then consume-and-delete immediately
-// (including on failed generations). Keep TTL cleanup via getUploadTtlMs() as
-// the abandoned-upload safety net. This model-upgrade PR does not rewrite
-// local-disk uploads onto object storage.
+// Reference photos live in shared object storage so any Autoscale instance can
+// read or delete them. consumeReferenceImages() claims each row in Postgres,
+// then deletes the blob. TTL cleanup remains the safety net for abandoned uploads.
 export async function consumeReferenceImages(
   store: UploadStore,
   uploadIds: string[],
@@ -214,6 +241,9 @@ export async function consumeReferenceImages(
 ): Promise<Upload[]> {
   const consumed: Upload[] = [];
   for (const uploadId of uploadIds) {
+    const existing = await store.getUpload(uploadId);
+    if (!existing || existing.userId !== userId) continue;
+    if (existing.retention === "save") continue;
     const claimed = await consumeReferenceImage(store, uploadId, userId);
     if (claimed) {
       consumed.push(claimed);

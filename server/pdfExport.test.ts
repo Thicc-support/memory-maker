@@ -190,6 +190,14 @@ describe("PDF helpers", () => {
       image: "books/other-user/book-1/page-0.png",
     });
     assert.equal(foreignKey, null);
+
+    const exampleImage = await loadPdfPageImage({
+      userId: "examples",
+      bookId: "example-my-mom-the-hero",
+      pageIndex: 0,
+      image: "/examples/my-mom-the-hero/page-01.jpg",
+    });
+    assert.ok(exampleImage && exampleImage.length > 1000);
   });
 
   test("renders object-storage images, legacy data URLs, and missing-image fallbacks", async () => {

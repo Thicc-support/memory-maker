@@ -109,12 +109,20 @@ export const generateStorySchema = z.object({
   selectedStyle: z.string().max(100).optional(),
   interviewAnswers: z.record(z.string()).optional(),
   messages: z.array(z.any()).max(500).optional(),
+  uploadIds: z.array(z.string().max(100)).max(5).optional(),
+  photos: z.array(z.string().max(300)).max(5).optional(),
+  cast: z.array(z.object({
+    uploadId: z.string().max(100),
+    name: z.string().max(120),
+    role: z.string().max(120),
+  })).max(5).optional(),
 }).strict();
 
 export const generateIllustrationSchema = z.object({
   pageText: z.string().min(1).max(20000),
   style: z.string().max(100).optional(),
   recipientName: z.string().max(200).optional(),
+  subject: z.string().max(200).optional(),
   theme: z.string().max(200).optional(),
   pageNumber: z.number().int().min(1).optional(),
   totalPages: z.number().int().min(1).max(48).optional(),

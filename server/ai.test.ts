@@ -56,7 +56,7 @@ function storyInput() {
     recipientName: "Mia",
     recipientAge: "5",
     theme: "Adventure",
-    subject: "Mia",
+    subject: "Dad",
     bookType: "Story Book",
     style: "whimsical",
     interviewAnswers: {},
@@ -188,6 +188,85 @@ describe("mocked provider SDK calls", () => {
     assert.equal(contents?.[0]?.parts?.length, 1);
     assert.equal(typeof contents?.[0]?.parts?.[0]?.text, "string");
     assert.equal(contents?.[0]?.parts?.[0]?.inlineData, undefined);
+
+    const referenced = await generateIllustration(
+      "Mia finds a lantern.",
+      "whimsical",
+      "Mia",
+      "Adventure",
+      1,
+      10,
+      undefined,
+      [{ mimeType: "image/png", base64: "ZmFrZQ==" }],
+    );
+    assert.equal(referenced, "data:image/png;base64,ZmFrZQ==");
+    const referencedParts = (captured?.contents as Array<{ parts?: Array<{ inlineData?: { data?: string } }> }>)?.[0]?.parts || [];
+    assert.equal(referencedParts.length, 2);
+    assert.equal(referencedParts[1]?.inlineData?.data, "ZmFrZQ==");
+  });
+
+  test("story and illustration prompts name every cast member", async () => {
+    const { buildStoryPromptForTests, buildIllustrationPromptForTests } = await import("./ai");
+    const story = buildStoryPromptForTests({
+      recipientName: "Mia",
+      recipientAge: "5",
+      theme: "Adventure",
+      subject: "Dad",
+      bookType: "Story Book",
+      style: "whimsical",
+      interviewAnswers: {},
+      messages: [],
+      cast: [
+        { name: "Dad", role: "teacher", hasReferenceImage: true },
+        { name: "Grandma", role: "grandmother", hasReferenceImage: true },
+      ],
+    });
+    assert.match(story, /Dad, role: teacher/);
+    assert.match(story, /Grandma, role: grandmother/);
+    const illustration = buildIllustrationPromptForTests("Dad and Grandma wave.", "whimsical", "Dad", "Adventure", 1, 24, undefined, [
+      { name: "Dad", role: "teacher" },
+      { name: "Grandma", role: "grandmother" },
+    ]);
+    assert.match(illustration, /Dad, role: teacher/);
+    assert.match(illustration, /Grandma, role: grandmother/);
+  });
+
+  test("Animated Movie prompts describe the look without studio or trademark names", async () => {
+    const { buildIllustrationPromptForTests, buildStoryPromptForTests } = await import("./ai");
+    const { BOOK_STYLES, styleContainsTrademark } = await import("@shared/bookStyles");
+    const illustration = buildIllustrationPromptForTests("Dad waves from the fire truck.", "animated-movie", "Dad", "Adventure", 1, 24);
+    const story = buildStoryPromptForTests({
+      recipientName: "Mia",
+      recipientAge: "5",
+      theme: "Adventure",
+      subject: "Dad",
+      bookType: "Story Book",
+      style: "animated-movie",
+      interviewAnswers: {},
+      messages: [],
+    });
+    assert.match(illustration, /3D animated feature-film cartoon/);
+    assert.match(illustration, /expressive oversized eyes/);
+    assert.match(illustration, /Star of the book: Dad/);
+    assert.match(illustration, /never the main subject/);
+    assert.match(illustration, /recognizable as the real person/);
+    assert.match(story, /3D animated feature-film cartoon/);
+    assert.equal(styleContainsTrademark(illustration), false);
+    assert.equal(styleContainsTrademark(story), false);
+    for (const style of BOOK_STYLES) {
+      assert.equal(styleContainsTrademark(`${style.name} ${style.description} ${style.prompt}`), false);
+      const prompt = buildIllustrationPromptForTests("Dad waves from the fire truck.", style.key, "Dad", "Adventure", 1, 24);
+      assert.match(prompt, /recognizable as the real person/);
+      assert.match(prompt, /consistent across every page/);
+      assert.equal(styleContainsTrademark(prompt), false);
+    }
+    assert.equal(BOOK_STYLES.length, 8);
+    assert.equal(BOOK_STYLES[0]?.name, "Animated Movie");
+    const painted = buildIllustrationPromptForTests("Dad waves from the fire truck.", "hand-painted-anime", "Dad", "Adventure", 1, 24);
+    assert.match(painted, /hand-painted 2D Japanese animation film look/);
+    assert.match(painted, /small natural eyes/);
+    assert.match(painted, /gouache-style painted backgrounds/);
+    assert.equal(styleContainsTrademark(painted), false);
   });
 
   test("OpenAI fallbacks use gpt-6.2-sol and gpt-image-2.6-flare without response_format", async () => {

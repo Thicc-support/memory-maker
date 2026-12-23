@@ -21,12 +21,20 @@ import AdminFulfillment from "@/pages/AdminFulfillment";
 import AdminCustomers from "@/pages/AdminCustomers";
 import AdminBooks from "@/pages/AdminBooks";
 import AdminBookPreview from "@/pages/AdminBookPreview";
+import Examples from "@/pages/Examples";
+import ExampleDetail from "@/pages/ExampleDetail";
+import Occasion from "@/pages/Occasion";
+import ShareBook from "@/pages/ShareBook";
 
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/create" component={Create} />
+      <Route path="/examples" component={Examples} />
+      <Route path="/examples/:slug" component={ExampleDetail} />
+      <Route path="/occasions/:slug" component={Occasion} />
+      <Route path="/share/:token" component={ShareBook} />
       <Route path="/profile" component={Profile} />
       <Route path="/book/:id" component={BookView} />
       <Route path="/pricing" component={Pricing} />

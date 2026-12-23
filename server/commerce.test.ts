@@ -58,7 +58,11 @@ describe("example books", () => {
       assert.ok(book.pages.some((page) => page.type === "action"));
       assert.equal(book.pages.at(-1)?.type, "end");
       assert.match(book.about, /fictional|Dad|Grandpa|family|dog|Mom|child|Sam|June|Mia|Noah|Lila/i);
+      assert.equal(book.style, "animated-movie");
     }
+    const featured = EXAMPLE_BOOKS.find((book) => book.slug === "dads-sky-day");
+    assert.equal(featured?.placeholderArt, false);
+    assert.ok(featured?.pages.some((page) => page.image.endsWith(".jpg")));
   });
 });
 

@@ -231,6 +231,33 @@ describe("mocked provider SDK calls", () => {
     assert.match(illustration, /Grandma, role: grandmother/);
   });
 
+  test("Animated Movie prompts describe the look without studio or trademark names", async () => {
+    const { buildIllustrationPromptForTests, buildStoryPromptForTests } = await import("./ai");
+    const { BOOK_STYLES, styleContainsTrademark } = await import("@shared/bookStyles");
+    const illustration = buildIllustrationPromptForTests("Dad waves from the sky.", "animated-movie", "Mia", "Adventure", 1, 24);
+    const story = buildStoryPromptForTests({
+      recipientName: "Mia",
+      recipientAge: "5",
+      theme: "Adventure",
+      subject: "Dad",
+      bookType: "Story Book",
+      style: "animated-movie",
+      interviewAnswers: {},
+      messages: [],
+    });
+    assert.match(illustration, /3D animated feature-film cartoon/);
+    assert.match(illustration, /expressive oversized eyes/);
+    assert.match(illustration, /recognizable as the real person/);
+    assert.match(story, /3D animated feature-film cartoon/);
+    assert.equal(styleContainsTrademark(illustration), false);
+    assert.equal(styleContainsTrademark(story), false);
+    for (const style of BOOK_STYLES) {
+      assert.equal(styleContainsTrademark(`${style.title} ${style.description} ${style.prompt}`), false);
+    }
+    assert.ok(BOOK_STYLES.some((style) => style.id === "whimsical"));
+    assert.equal(BOOK_STYLES[0]?.title, "Animated Movie");
+  });
+
   test("OpenAI fallbacks use gpt-6.2-sol and gpt-image-2.6-flare without response_format", async () => {
     process.env.STORY_PROVIDER = "openai";
     process.env.IMAGE_PROVIDER = "openai";

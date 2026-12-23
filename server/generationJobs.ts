@@ -254,7 +254,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
   }, HEARTBEAT_MS);
 
   try {
-    const style = payload.selectedStyle || "whimsical";
+    const style = payload.selectedStyle || "animated-movie";
     const theme = payload.theme || "Adventure";
     const recipientName = payload.recipientName || "the reader";
     let bookId = job.bookId;

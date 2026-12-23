@@ -653,7 +653,7 @@ export async function registerRoutes(
           bookType: draftData.bookType || "Story Book",
           bookLength: draftData.bookLength || "32 pages",
           dedication: draftData.interviewAnswers?.dedication,
-          style: draftData.selectedStyle || "whimsical",
+          style: draftData.selectedStyle || "animated-movie",
           interviewAnswers: draftData.interviewAnswers || {},
           messages: draftData.messages || [],
         }),
@@ -680,7 +680,7 @@ export async function registerRoutes(
         getImageProvider(),
         () => generateIllustration(
           pageText,
-          style || "whimsical",
+          style || "animated-movie",
           recipientName || "the character",
           theme || "Adventure",
           pageNumber || 1,
@@ -746,7 +746,7 @@ export async function registerRoutes(
           error: null,
           storyPayload: {
             draftId: draftId || null,
-            selectedStyle: selectedStyle || draftData.selectedStyle || "whimsical",
+            selectedStyle: selectedStyle || draftData.selectedStyle || "animated-movie",
             profileId: profileId || null,
             title: draftData.title || `Book for ${draftData.recipientName || "the reader"}`,
             recipientName: draftData.recipientName || "the reader",
@@ -840,7 +840,7 @@ export async function registerRoutes(
         getImageProvider(),
         () => generateIllustration(
           pages[pageIndex].caption || text,
-          book.style || "whimsical",
+          book.style || "animated-movie",
           book.recipientName || "the character",
           book.theme || "Adventure",
           pageIndex + 1,

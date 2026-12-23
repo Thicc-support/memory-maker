@@ -4,6 +4,8 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ExampleFlipbook } from "@/components/ExampleFlipbook";
 import { Button } from "@/components/ui/button";
+import { StylePicker } from "@/components/StylePicker";
+import { getBookStyle } from "@shared/bookStyles";
 
 type ExampleBook = {
   slug: string;
@@ -22,9 +24,13 @@ type ExampleBook = {
 export default function ExampleDetail() {
   const params = useParams<{ slug: string }>();
   const [book, setBook] = useState<ExampleBook | null>(null);
+  const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/examples/${params.slug}`).then((res) => (res.ok ? res.json() : null)).then(setBook);
+    fetch(`/api/examples/${params.slug}`).then((res) => (res.ok ? res.json() : null)).then((next) => {
+      setBook(next);
+      setSelectedStyle(next?.style || null);
+    });
   }, [params.slug]);
 
   if (!book) {
@@ -44,17 +50,21 @@ export default function ExampleDetail() {
         <aside className="bg-white rounded-2xl border border-border p-6 h-fit">
           <h1 className="font-heading text-3xl font-bold">{book.title}</h1>
           {book.placeholderArt && <p className="text-sm text-amber-700 mt-2">These illustrations are labeled placeholders until the owner runs the seed script and approves the art.</p>}
+          {!book.placeholderArt && <p className="text-sm text-amber-700 mt-2">These Animated Movie illustrations are review samples. The owner should approve them before they are treated as final public art.</p>}
           <h2 className="font-bold mt-6 mb-3">Story Inputs</h2>
           <dl className="space-y-2 text-sm">
             <div><dt className="text-muted-foreground">Who it's about</dt><dd>{book.about}</dd></div>
             <div><dt className="text-muted-foreground">Occasion / theme</dt><dd>{book.occasion} · {book.theme}</dd></div>
-            <div><dt className="text-muted-foreground">Illustration style</dt><dd className="capitalize">{book.style}</dd></div>
+            <div><dt className="text-muted-foreground">Illustration style</dt><dd>{getBookStyle(selectedStyle || book.style).title}</dd></div>
             <div><dt className="text-muted-foreground">Age</dt><dd>{book.age}</dd></div>
             <div><dt className="text-muted-foreground">Page count</dt><dd>{book.pageCount} pages</dd></div>
             <div><dt className="text-muted-foreground">Summary</dt><dd>{book.summary}</dd></div>
           </dl>
+          <div className="mt-6">
+            <StylePicker compact selectedStyle={selectedStyle} onSelect={setSelectedStyle} />
+          </div>
           <div className="flex flex-col gap-3 mt-6">
-            <Link href={`/create?template=${book.slug}`}>
+            <Link href={`/create?template=${book.slug}&style=${selectedStyle || book.style}`}>
               <Button className="w-full rounded-full">Create a book like this</Button>
             </Link>
             <a href={`/api/examples/${book.slug}/pdf`}>

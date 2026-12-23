@@ -54,6 +54,7 @@ for (const book of EXAMPLE_BOOKS) {
   fs.mkdirSync(dir, { recursive: true });
   book.pages.forEach((page, index) => {
     if (!page.image) return;
+    if (page.image.endsWith(".jpg") || page.image.endsWith(".png")) return;
     const file = path.join(dir, `page-${String(index + 1).padStart(2, "0")}.svg`);
     fs.writeFileSync(file, svgFor(book.slug, page.scene, `${book.title}: ${page.text}`));
   });

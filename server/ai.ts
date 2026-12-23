@@ -8,6 +8,7 @@ import {
   totalPagesForLength,
   type PlannedBookPage,
 } from "@shared/bookPlan";
+import { DEFAULT_BOOK_STYLE, illustrationStylePrompt } from "@shared/bookStyles";
 
 // Decision #2 (Dec 22, 2026) provider and model defaults.
 export const DEFAULT_STORY_PROVIDER = "anthropic";
@@ -253,7 +254,7 @@ Details:
 - Book type: ${input.bookType || "Story Book"}
 - Product length/tier: ${input.bookLength || "32 pages"}
 - Dedication: ${dedication || "none provided"}
-- Visual style: ${input.style || "whimsical"}
+- Visual style: ${illustrationStylePrompt(input.style || DEFAULT_BOOK_STYLE)}
 ${(input.cast || []).length ? `- Cast, include every person and keep each likeness consistent:\n${(input.cast || []).map((person, index) => `  ${index + 1}. ${person.name}, role: ${person.role}${person.hasReferenceImage ? ", reference image attached" : ""}`).join("\n")}` : ""}
 ${profileSection}${preferencesSection}
 
@@ -502,15 +503,8 @@ function buildIllustrationPrompt(
   imagePrompt?: string,
   cast: Array<{ name: string; role: string }> = [],
 ): string {
-  const stylePrompts: Record<string, string> = {
-    classic: "elegant traditional storybook illustration, loose watercolor and ink, warm colors, detailed backgrounds, classic children's book art",
-    whimsical: "bright colorful storybook illustration, loose watercolor and ink, playful and fun, vibrant colors, cute characters",
-    modern: "clean modern children's book illustration, soft textured paper, simple shapes, warm premium keepsake feeling",
-    fantasy: "magical fantasy children's book illustration, loose watercolor and ink, gentle glow, enchanted atmosphere, family-safe",
-    family: "warm watercolor and ink illustration, soft pastel tones, cozy family scenes, nostalgic keepsake feeling, textured paper",
-  };
-
-  const styleDesc = stylePrompts[style] || stylePrompts.whimsical;
+  const styleDesc = illustrationStylePrompt(style || DEFAULT_BOOK_STYLE);
+  const animatedMovie = (style || DEFAULT_BOOK_STYLE) === "animated-movie";
 
   return `Create a premium children's keepsake book illustration for page ${pageNumber} of ${totalPages}.
 
@@ -527,11 +521,13 @@ Art style: ${styleDesc}
 Requirements:
 - Full page illustration suitable for a children's book
 - No text, captions, logos, watermarks, or written words in the image
-- Warm storybook feeling with textured paper
+- ${animatedMovie ? "Warm cinematic lighting with polished 3D animated feature-film rendering" : "Warm storybook feeling with textured paper"}
 - Family-safe and age-appropriate
 - Consistent character design
 - Rich detailed background matching the scene described
-- Avoid horror, weapons, generic anime, and overly glossy 3D/Pixar style`;
+- Keep each person recognizable as the real person from the reference photos
+- Create original characters only. Do not copy any existing copyrighted character, studio look, or trademarked design
+- Avoid horror, weapons, and generic anime${animatedMovie ? "" : ", and avoid an overly glossy 3D feature-film look"}`;
 }
 
 export function buildOpenAIImageRequest(prompt: string): Record<string, unknown> {

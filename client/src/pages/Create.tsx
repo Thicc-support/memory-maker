@@ -9,46 +9,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { useSearch } from "wouter";
-
-const BOOK_STYLES = [
-  {
-    id: "classic",
-    title: "Classic Timeless",
-    description: "Elegant leather-bound aesthetic with serif typography.",
-    image: "/images/style-classic.png",
-  },
-  {
-    id: "whimsical",
-    title: "Playful & Whimsical",
-    description: "Bright colors and fun illustrations perfect for kids.",
-    image: "/images/style-whimsical.png",
-  },
-  {
-    id: "modern",
-    title: "Clean Modern",
-    description: "Minimalist design with bold shapes and ample whitespace.",
-    image: "/images/style-modern.png",
-  },
-  {
-    id: "fantasy",
-    title: "Epic Fantasy",
-    description: "Magical atmosphere with dramatic lighting and detail.",
-    image: "/images/style-fantasy.png",
-  },
-  {
-    id: "family",
-    title: "Family Memories",
-    description: "Warm, nostalgic scrapbook style perfect for real-life adventures.",
-    image: "/images/style-family.png",
-  },
-];
+import { DEFAULT_BOOK_STYLE, getBookStyle } from "@shared/bookStyles";
+import { StylePicker } from "@/components/StylePicker";
 
 export default function Create() {
   const [step, setStep] = useState<"chat" | "style" | "generating" | "preview">("chat");
   const [showAuth, setShowAuth] = useState(false);
   const [lastSaved, setLastSaved] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [selectedStyle, setSelectedStyle] = useState<string | null>(null);
+  const [selectedStyle, setSelectedStyle] = useState<string | null>(DEFAULT_BOOK_STYLE);
   const [selectedCoverOption, setSelectedCoverOption] = useState<string | null>(null);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [loadedDraft, setLoadedDraft] = useState<any>(null);
@@ -80,7 +49,11 @@ export default function Create() {
     const draftParam = params.get("draft");
     const profileParam = params.get("profile");
     const templateParam = params.get("template");
+    const styleParam = params.get("style");
     const peopleParam = params.get("people");
+    if (styleParam) {
+      setSelectedStyle(getBookStyle(styleParam).id);
+    }
 
     if (peopleParam && user) {
       const ids = peopleParam.split(",").map((id) => id.trim()).filter(Boolean).slice(0, 5);
@@ -105,7 +78,7 @@ export default function Create() {
             selectedStyle: example.style,
             interviewAnswers: { dedication: example.dedication, templateSummary: example.summary },
           });
-          setSelectedStyle(example.style);
+          setSelectedStyle(styleParam ? getBookStyle(styleParam).id : example.style);
         })
         .catch(() => {});
     }
@@ -300,7 +273,7 @@ export default function Create() {
           draftId,
           photos: draftData.photos || [],
           cast: draftData.cast || [],
-          selectedStyle: selectedStyle || "whimsical",
+          selectedStyle: selectedStyle || DEFAULT_BOOK_STYLE,
           recipientName: draftData.recipientName,
           recipientAge: draftData.recipientAge,
           theme: draftData.theme,
@@ -548,43 +521,8 @@ export default function Create() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-              {BOOK_STYLES.map((style) => (
-                <div
-                  key={style.id}
-                  onClick={() => setSelectedStyle(style.id)}
-                  data-testid={`card-style-${style.id}`}
-                  className={cn(
-                    "group cursor-pointer rounded-xl border-2 overflow-hidden transition-all duration-300 relative bg-white",
-                    selectedStyle === style.id
-                      ? "border-primary ring-4 ring-primary/10 scale-[1.02] shadow-xl"
-                      : "border-transparent hover:border-slate-200 hover:shadow-lg shadow-sm"
-                  )}
-                >
-                  <div className="aspect-[2/3] relative overflow-hidden bg-slate-100">
-                    <img
-                      src={style.image}
-                      alt={style.title}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    {selectedStyle === style.id && (
-                      <div className="absolute inset-0 bg-primary/20 flex items-center justify-center backdrop-blur-[1px]">
-                        <div className="bg-white rounded-full p-2 shadow-lg">
-                          <Check className="w-6 h-6 text-primary" strokeWidth={3} />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <h3 className="font-heading font-semibold text-lg mb-1 group-hover:text-primary transition-colors">
-                      {style.title}
-                    </h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {style.description}
-                    </p>
-                  </div>
-                </div>
-              ))}
+            <div className="mb-12">
+              <StylePicker selectedStyle={selectedStyle} onSelect={setSelectedStyle} />
             </div>
 
             <div className="flex justify-center gap-4">

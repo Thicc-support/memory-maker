@@ -40,7 +40,7 @@ export function FAQ() {
         <AccordionItem value="item-4">
           <AccordionTrigger className="text-lg font-bold">Do I get to choose the title and cover?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            Yes. You can choose from suggested titles or write your own, then pick the cover direction and illustration style before generating the book.
+            Yes. You can choose from suggested titles or write your own, then pick the cover direction and illustration style before generating the book. Styles include Animated Movie and the existing storybook looks.
           </AccordionContent>
         </AccordionItem>
 

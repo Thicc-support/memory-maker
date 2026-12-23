@@ -28,7 +28,8 @@ export type ExampleBook = {
 };
 
 function art(slug: string, index: number): string {
-  return `/examples/${slug}/page-${String(index).padStart(2, "0")}.svg`;
+  const ext = slug === "dads-sky-day" ? "jpg" : "svg";
+  return `/examples/${slug}/page-${String(index).padStart(2, "0")}.${ext}`;
 }
 
 function book(input: Omit<ExampleBook, "pageCount" | "placeholderArt" | "pages"> & { beats: Array<{ text: string; scene: string; action?: string }> }): ExampleBook {
@@ -45,7 +46,7 @@ function book(input: Omit<ExampleBook, "pageCount" | "placeholderArt" | "pages">
     void index;
   });
   pages.push({ type: "end", text: "The End", image: "", scene: "end" });
-  return { ...input, pageCount: pages.length, placeholderArt: true, pages };
+  return { ...input, pageCount: pages.length, placeholderArt: input.slug !== "dads-sky-day", pages };
 }
 
 export const EXAMPLE_BOOKS: ExampleBook[] = [
@@ -55,7 +56,7 @@ export const EXAMPLE_BOOKS: ExampleBook[] = [
     about: "Dad, an adult skydiver, and his child Mia",
     occasion: "A brave family adventure",
     theme: "Adventure",
-    style: "whimsical",
+    style: "animated-movie",
     age: "4-7 years",
     summary: "Mia watches Dad jump from a plane, fall through the clouds, and float home under a bright canopy.",
     featured: true,
@@ -89,7 +90,7 @@ export const EXAMPLE_BOOKS: ExampleBook[] = [
     about: "Grandpa Luis and his grandchild Noah",
     occasion: "A family legacy",
     theme: "Family Heritage",
-    style: "family",
+    style: "animated-movie",
     age: "4-7 years",
     summary: "Noah listens as Grandpa Luis tells how a boy with a red wagon grew into the grandfather who still saves the best stories for bedtime.",
     featured: true,
@@ -123,7 +124,7 @@ export const EXAMPLE_BOOKS: ExampleBook[] = [
     about: "The Rivera family on a lake trip",
     occasion: "A family trip",
     theme: "Travel Adventure",
-    style: "whimsical",
+    style: "animated-movie",
     age: "4-7 years",
     summary: "The Rivera family drives to a blue lake, learns to paddle, and comes home with sandy shoes and a story everyone still tells.",
     featured: true,
@@ -157,7 +158,7 @@ export const EXAMPLE_BOOKS: ExampleBook[] = [
     about: "A new dog named Pepper and the child who chose her",
     occasion: "A new pet",
     theme: "Family Adventure",
-    style: "whimsical",
+    style: "animated-movie",
     age: "0-3 years",
     summary: "Sam brings home a small brown dog named Pepper, and the house slowly fills with walks, naps, and muddy paws.",
     featured: false,
@@ -191,7 +192,7 @@ export const EXAMPLE_BOOKS: ExampleBook[] = [
     about: "Mom, a nurse, and her child June",
     occasion: "A parent's job",
     theme: "Career Story",
-    style: "family",
+    style: "animated-movie",
     age: "4-7 years",
     summary: "June learns what Mom does on the night shift at the hospital, and why coming home for breakfast is its own kind of hero story.",
     featured: false,

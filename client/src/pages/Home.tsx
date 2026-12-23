@@ -80,7 +80,7 @@ export default function Home() {
           <div className="text-center mb-10">
             <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3">Choose a style</h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              The same scene, five launch styles. Hand-Painted Anime is the featured wildcard. Pick one to start a book in that look.
+              The same scene in five launch styles: a grandmother with silver hair, round glasses, a mint apron, and a coral cardigan pulling cookies from the oven. Hand-Painted Anime is the featured wildcard. Pick one to start a book in that look.
             </p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -132,7 +132,7 @@ export default function Home() {
           <div className="grid md:grid-cols-2 gap-6 items-center">
             <ul className="space-y-4 text-lg">
               <li><strong>24, 32, or 40 pages</strong>, chosen to fit the reader.</li>
-              <li><strong>A dedication page</strong> for the person the book is for.</li>
+              <li><strong>A dedication page</strong> for the child who will read the book.</li>
               <li><strong>A “This book belongs to” page</strong> at the front.</li>
               <li><strong>Illustrated action pages</strong>, like a “Best day ever!” spread.</li>
             </ul>
@@ -186,8 +186,8 @@ export default function Home() {
 
       <section className="pb-16 container mx-auto px-4 sm:px-6">
         <div className="rounded-3xl bg-primary text-primary-foreground p-8 md:p-12 text-center">
-          <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3">Make the book only your family could star in</h2>
-          <p className="mb-6">Start with a real moment. Preview every page before you buy.</p>
+          <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3">Make the book starring the grown-up your child should read about</h2>
+          <p className="mb-6">Start with Mom, Dad, a grandparent, aunt, or uncle. Preview every page before you buy.</p>
           <Button asChild size="lg" className="rounded-full px-8 font-bold bg-white text-primary-foreground hover:bg-white/90">
             <Link href="/create">Create your book</Link>
           </Button>

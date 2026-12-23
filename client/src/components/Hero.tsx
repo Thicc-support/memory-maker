@@ -8,13 +8,13 @@ export function Hero() {
       <div className="container mx-auto grid md:grid-cols-2 gap-8 md:gap-12 items-center">
         <div>
           <p className="inline-flex items-center rounded-full bg-accent text-accent-foreground font-bold text-sm px-4 py-2 mb-5 border border-white/50">
-            Illustrated books starring your family
+            Illustrated books starring the grown-ups kids love
           </p>
           <h1 className="font-heading text-4xl sm:text-5xl md:text-6xl font-bold leading-[1.1] mb-5 text-primary-foreground">
-            Turn a real family moment into an illustrated book starring your family
+            Turn a real family moment into an illustrated book starring Mom, Dad, or another grown-up
           </h1>
           <p className="text-lg text-muted-foreground mb-7 leading-relaxed max-w-xl">
-            Answer a few guided questions, choose your cast and style, then preview every page before you order.
+            The book is about the adult. The child is the reader. Answer a few guided questions, choose your cast and style, then preview every page before you order.
           </p>
           <div className="flex flex-col sm:flex-row gap-3">
             <Button asChild size="lg" className="w-full sm:w-auto rounded-full px-8 text-lg h-14 font-bold shadow-xl shadow-primary/20">
@@ -33,7 +33,7 @@ export function Hero() {
           <figure className="rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-white">
             <img
               src="/examples/my-mom-the-hero/page-01.jpg"
-              alt="Animated Movie sample cover of a nurse mom in a cape with her child"
+              alt="Animated Movie sample cover starring a nurse mom in a cape"
               className="w-full aspect-square object-cover"
               width={800}
               height={800}

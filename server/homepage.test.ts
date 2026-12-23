@@ -25,10 +25,14 @@ describe("homepage config", () => {
     assert.deepEqual(EXAMPLE_BOOKS.filter((book) => book.featured).map((book) => book.title), [
       "My Mom, the Hero",
       "Grandpa's Garden Stories",
-      "Our Night at Pine Lake",
-      "Hello, Biscuit!",
+      "Mom & Dad's Pine Lake Tradition",
+      "Uncle Ray's Taco Truck",
     ]);
-    assert.equal(EXAMPLE_BOOKS.find((book) => book.slug === "super-leos-first-day")?.title, "Super Leo's First Day");
-    assert.equal(EXAMPLE_BOOKS.some((book) => /skydiv|parachute/i.test(`${book.title} ${book.summary}`)), false);
+    assert.equal(EXAMPLE_BOOKS.find((book) => book.slug === "my-dad-the-firefighter")?.title, "My Dad, the Firefighter");
+    assert.equal(EXAMPLE_BOOKS.some((book) => /skydiv|parachute|Biscuit|Super Leo/i.test(`${book.title} ${book.summary}`)), false);
+    for (const book of EXAMPLE_BOOKS) {
+      assert.match(book.subject, /Mom|Dad|Grandpa|Uncle/);
+      assert.match(book.dedication, /^For .+, so you can read about .+\.$/);
+    }
   });
 });

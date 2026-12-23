@@ -5,7 +5,7 @@ export function ProcessSteps() {
     {
       icon: <MessageSquare size={28} aria-hidden="true" />,
       title: "1. Tell your story",
-      description: "Answer guided questions about the person, trip, job, pet, or family moment.",
+      description: "Tell us which grown-up the book is about. The child is the reader.",
     },
     {
       icon: <Users size={28} aria-hidden="true" />,

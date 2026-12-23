@@ -201,6 +201,12 @@ export async function consumeReferenceImage(
   return deleteClaimedUpload(store, uploadId, userId);
 }
 
+// TODO(fast-follow): generationJobs.ts / ai.ts still do not read these blobs
+// or call consumeReferenceImages() after illustration. Pass owned reference
+// photo bytes into generateIllustration(), then consume-and-delete immediately
+// (including on failed generations). Keep TTL cleanup via getUploadTtlMs() as
+// the abandoned-upload safety net. This model-upgrade PR does not rewrite
+// local-disk uploads onto object storage.
 export async function consumeReferenceImages(
   store: UploadStore,
   uploadIds: string[],

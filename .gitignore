@@ -6,3 +6,5 @@ vite.config.ts.*
 *.tar.gzmemory-maker-clean.zip
 uploads/
 .local-object-storage/
+.env
+.env.local

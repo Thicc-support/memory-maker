@@ -23,14 +23,23 @@ Required:
 - `DATABASE_URL`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
+- `ANTHROPIC_API_KEY` (Decision #2 default story provider)
+- `GEMINI_API_KEY` (Decision #2 default illustration provider)
+
+Decision #2 provider defaults (Dec 22, 2026):
+- Story text: `STORY_PROVIDER` unset or `anthropic` uses Anthropic Claude Sonnet 5.6
+  - `ANTHROPIC_MODEL` default `claude-sonnet-5-6`
+  - Do not send `temperature`, `top_p`, or `top_k` to Sonnet 5.x
+  - Optional `ANTHROPIC_MAX_TOKENS` (default `4096`)
+- Illustrations: `IMAGE_PROVIDER` unset, `gemini`, or `google` uses Google Gemini Nano Banana 3
+  - `GEMINI_IMAGE_MODEL` default `gemini-nano-banana-3`
+  - Supported override: `GEMINI_IMAGE_MODEL=gemini-3.1-flash-image` (Nano Banana 2)
+
+Optional OpenAI fallbacks:
+- `STORY_PROVIDER=openai` with `OPENAI_STORY_MODEL` default `gpt-6.2-sol`
+- `IMAGE_PROVIDER=openai` with `OPENAI_IMAGE_MODEL` default `gpt-image-2.6-flare` (`gpt-image-2.6-sunburst` for fine detail)
 - `AI_INTEGRATIONS_OPENAI_API_KEY`
 - `AI_INTEGRATIONS_OPENAI_BASE_URL` if using a non-default OpenAI-compatible endpoint
-
-Optional / depending on provider choices:
-- `STORY_PROVIDER` (`openai` or `anthropic`)
-- `ANTHROPIC_API_KEY` if `STORY_PROVIDER=anthropic`
-- `IMAGE_PROVIDER` (`openai` or `gemini`)
-- `GEMINI_API_KEY` if `IMAGE_PROVIDER=gemini`
 
 Generated book image storage (required in production):
 - `OBJECT_STORAGE_BUCKET`

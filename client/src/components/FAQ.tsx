@@ -52,9 +52,9 @@ export function FAQ() {
         </AccordionItem>
 
         <AccordionItem value="item-photos-deleted">
-          <AccordionTrigger className="text-lg font-bold">What happens to reference photos?</AccordionTrigger>
+          <AccordionTrigger className="text-lg font-bold">What happens to my cast photos?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">
-            Your photos, your choice. You can delete them right after your book is made, or save them privately to your account to make more books. Saved photos stay private, and you can delete any of them, or all of them, from your account.
+            Your photos, your choice. You can delete them right after your book is made, or save them privately to My Cast to make more books. Each saved cast member stays in My Cast. You can choose your cast for a new story, and you can delete any cast member, or all of them, from your account.
           </AccordionContent>
         </AccordionItem>
 

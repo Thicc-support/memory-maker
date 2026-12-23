@@ -299,14 +299,14 @@ export default function Profile() {
         <section className="bg-white rounded-2xl border border-border p-6 mb-8">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div>
-              <h2 className="font-heading text-xl font-bold">Saved people</h2>
-              <p className="text-sm text-muted-foreground">Private photos you chose to keep for future books.</p>
+              <h2 className="font-heading text-xl font-bold">My Cast</h2>
+              <p className="text-sm text-muted-foreground">Cast members you chose to keep for future books.</p>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" className="rounded-full" onClick={async () => {
                 await fetch("/api/saved-photos", { method: "DELETE", credentials: "include" });
                 setSavedPhotos([]);
-              }}>Delete all saved photos</Button>
+              }}>Delete all cast members</Button>
               <Button variant="outline" className="rounded-full" onClick={async () => {
                 await fetch("/api/account", { method: "DELETE", credentials: "include" });
                 setLocation("/");
@@ -314,7 +314,7 @@ export default function Profile() {
             </div>
           </div>
           {savedPhotos.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No saved photos.</p>
+            <p className="text-sm text-muted-foreground">No cast members yet.</p>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {savedPhotos.map((photo) => (
@@ -325,7 +325,7 @@ export default function Profile() {
                       checked={selectedPeople.includes(photo.id)}
                       onChange={(event) => setSelectedPeople((prev) => event.target.checked ? [...prev, photo.id] : prev.filter((id) => id !== photo.id))}
                     />
-                    Use in a new story
+                    Include this cast member
                   </label>
                   <img src={photo.image} alt="" className="w-full aspect-square object-cover rounded-lg" />
                   <p className="text-sm font-bold mt-2">{photo.personLabel}</p>
@@ -343,7 +343,7 @@ export default function Profile() {
               disabled={selectedPeople.length === 0}
               onClick={() => setLocation(`/create?people=${selectedPeople.join(",")}`)}
             >
-              Start a new story with these people
+              Start a new story with this cast
             </Button>
           )}
         </section>

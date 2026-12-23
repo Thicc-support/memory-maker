@@ -122,7 +122,7 @@ export default function BookView() {
           {shareUrl && <a className="text-sm text-primary underline break-all" href={shareUrl}>{shareUrl}</a>}
           {(book.castUploadIds || []).length > 0 && (
             <Button className="rounded-full" onClick={() => window.location.assign(`/create?people=${(book.castUploadIds || []).join(",")}`)}>
-              Start a new story with these people
+              Start a new story with this cast
             </Button>
           )}
         </div>

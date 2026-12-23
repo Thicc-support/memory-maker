@@ -117,13 +117,13 @@ export function PhotoUpload({ label, description, onPhotosChange, onCastChange, 
       <div className="mb-2">
         <h4 className="font-bold text-sm">{label}</h4>
         <p className="text-xs text-muted-foreground">{description}</p>
-        <p className="text-xs text-muted-foreground mt-1">Cast limit: {MAX_CAST_SIZE} people. {cast.length} selected.</p>
+        <p className="text-xs text-muted-foreground mt-1">Cast limit: {MAX_CAST_SIZE} cast members. {cast.length} selected.</p>
         {error && <p className="text-xs text-destructive mt-1">{error}</p>}
       </div>
 
       {saved.length > 0 && (
         <div className="mb-3">
-          <p className="text-xs font-bold mb-2">Saved people</p>
+          <p className="text-xs font-bold mb-2">My Cast</p>
           <div className="flex flex-wrap gap-2">
             {saved.map((person) => (
               <button
@@ -185,14 +185,14 @@ export function PhotoUpload({ label, description, onPhotosChange, onCastChange, 
                 </label>
               )}
             </div>
-            <button type="button" onClick={() => removePerson(index)} aria-label="Remove person"><X size={14} /></button>
+            <button type="button" onClick={() => removePerson(index)} aria-label="Remove cast member"><X size={14} /></button>
           </div>
         ))}
       </div>
 
       {cast.length < MAX_CAST_SIZE && (
         <div className="border rounded-xl p-3 space-y-2">
-          <p className="text-xs font-bold">Add a new person</p>
+          <p className="text-xs font-bold">Add a new cast member</p>
           <input value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Name" className="w-full border rounded px-2 py-1 text-xs" />
           <input value={personRole} onChange={(event) => setPersonRole(event.target.value)} placeholder="Role, such as Dad or Grandma" className="w-full border rounded px-2 py-1 text-xs" />
           <label className="flex gap-2 text-xs items-start">

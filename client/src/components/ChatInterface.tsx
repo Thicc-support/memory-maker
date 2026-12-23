@@ -253,7 +253,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     },
     askPhotos: () => {
       addMessage({
-        id: "q-photos", role: "assistant", content: "Almost there! You can upload character reference images if you have them. Your photos, your choice: delete them right after your book is made, or save them privately to make more books.", type: "photo-upload"
+        id: "q-photos", role: "assistant", content: "Almost there! Choose your cast. You can include cast members from My Cast or add someone new. Your photos, your choice: delete them right after your book is made, or save them privately to make more books.", type: "photo-upload"
       });
     },
     startInterview: () => {
@@ -711,14 +711,14 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
               {msg.type === "photo-upload" && messages.indexOf(msg) === messages.length - 1 && (
                 <div className="ml-11 mt-3 w-full max-w-md bg-white p-4 rounded-xl border border-border">
                   <PhotoUpload
-                    label="Upload character reference images"
+                    label="Choose your cast"
                     description="Your photos, your choice: delete them right after your book is made, or save them privately to make more books."
                     initialUploadIds={(draft.photos || []).map((url) => url.split("/").pop() || "").filter(Boolean)}
                     onPhotosChange={(urls) => setDraft(prev => ({ ...prev, photos: urls }))}
                     onCastChange={(cast) => setDraft(prev => ({ ...prev, cast }))}
                   />
                   <Button size="sm" onClick={() => {
-                    addMessage({ id: Date.now().toString(), role: "user", content: "Photos added or skipped" });
+                    addMessage({ id: Date.now().toString(), role: "user", content: "Cast chosen or skipped" });
                     simulateTyping(steps.startInterview);
                   }} className="mt-4 w-full rounded-full">
                     Done Uploading

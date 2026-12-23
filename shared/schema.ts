@@ -276,6 +276,7 @@ export type GenerationStoryPayload = {
   messages?: unknown[];
   usageEventId?: string;
   uploadIds?: string[];
+  cast?: Array<{ uploadId: string; name: string; role: string }>;
 };
 
 // Persistent book-generation jobs coordinated in Postgres across Autoscale instances.

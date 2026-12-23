@@ -268,6 +268,63 @@ describe("share links and reference photo deletion", () => {
     assert.equal(missing.status, 404);
   });
 
+  test("a mixed cast keeps saved people and deletes only new delete-choice photos", async () => {
+    const email = `cast-${Date.now()}@example.com`;
+    const registered = await fetch(`${baseUrl}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, name: "Cast", password: "password123" }),
+    });
+    const cookie = cookieHeader(registered);
+
+    const savedForm = new FormData();
+    savedForm.append("retention", "save");
+    savedForm.append("personLabel", "Dad");
+    savedForm.append("photos", new Blob([TINY_PNG], { type: "image/png" }), "dad.png");
+    const savedUpload = await fetch(`${baseUrl}/api/uploads`, { method: "POST", headers: { Cookie: cookie }, body: savedForm });
+    const saved = await savedUpload.json() as Array<{ id: string }>;
+
+    const newForm = new FormData();
+    newForm.append("retention", "delete");
+    newForm.append("personLabel", "Grandma");
+    newForm.append("photos", new Blob([TINY_PNG], { type: "image/png" }), "grandma.png");
+    const newUpload = await fetch(`${baseUrl}/api/uploads`, { method: "POST", headers: { Cookie: cookie }, body: newForm });
+    const created = await newUpload.json() as Array<{ id: string }>;
+
+    const generated = await fetch(`${baseUrl}/api/generate/book`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        recipientName: "Mia",
+        recipientAge: "5",
+        bookLength: "24 pages",
+        photos: [`/api/uploads/${saved[0].id}`, `/api/uploads/${created[0].id}`],
+        cast: [
+          { uploadId: saved[0].id, name: "Dad", role: "skydiver" },
+          { uploadId: created[0].id, name: "Grandma", role: "grandmother" },
+        ],
+      }),
+    });
+    assert.equal(generated.status, 202);
+    const { jobId } = await generated.json() as { jobId: string };
+    const start = Date.now();
+    let job: { status: string; bookId?: string } = { status: "" };
+    while (Date.now() - start < 20000) {
+      const res = await fetch(`${baseUrl}/api/generation-jobs/${jobId}`, { headers: { Cookie: cookie } });
+      job = await res.json() as { status: string; bookId?: string };
+      if (job.status === "completed" || job.status === "failed") break;
+      await delay(250);
+    }
+    assert.equal(job.status, "completed");
+    const book = await fetch(`${baseUrl}/api/books/${job.bookId}`, { headers: { Cookie: cookie } });
+    const bookBody = await book.json() as { castUploadIds?: string[] };
+    assert.deepEqual(bookBody.castUploadIds, [saved[0].id, created[0].id]);
+    const savedStillThere = await fetch(`${baseUrl}/api/uploads/${saved[0].id}`, { headers: { Cookie: cookie } });
+    assert.equal(savedStillThere.status, 200);
+    const deleted = await fetch(`${baseUrl}/api/uploads/${created[0].id}`, { headers: { Cookie: cookie } });
+    assert.equal(deleted.status, 404);
+  });
+
   test("deleting an account removes saved photos", async () => {
     const email = `gone-${Date.now()}@example.com`;
     const registered = await fetch(`${baseUrl}/api/auth/register`, {

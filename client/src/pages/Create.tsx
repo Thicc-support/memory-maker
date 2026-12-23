@@ -299,6 +299,7 @@ export default function Create() {
         body: JSON.stringify({
           draftId,
           photos: draftData.photos || [],
+          cast: draftData.cast || [],
           selectedStyle: selectedStyle || "whimsical",
           recipientName: draftData.recipientName,
           recipientAge: draftData.recipientAge,

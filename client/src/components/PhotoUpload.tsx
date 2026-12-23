@@ -1,31 +1,58 @@
 import { Upload, X, Loader2 } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { MAX_CAST_SIZE, type CastMember } from "@shared/cast";
+
+type CastRow = CastMember & { url: string; saved: boolean; retention: "delete" | "save" };
 
 interface PhotoUploadProps {
   label: string;
   description: string;
   onPhotosChange?: (urls: string[]) => void;
+  onCastChange?: (cast: CastMember[]) => void;
   initialUploadIds?: string[];
 }
 
-export function PhotoUpload({ label, description, onPhotosChange, initialUploadIds = [] }: PhotoUploadProps) {
-  const [files, setFiles] = useState<string[]>(initialUploadIds.map((id) => `/api/uploads/${id}`));
-  const [uploadIds, setUploadIds] = useState<string[]>(initialUploadIds);
+export function PhotoUpload({ label, description, onPhotosChange, onCastChange, initialUploadIds = [] }: PhotoUploadProps) {
+  const [cast, setCast] = useState<CastRow[]>(initialUploadIds.map((id) => ({
+    uploadId: id,
+    name: "Saved person",
+    role: "character",
+    url: `/api/uploads/${id}`,
+    saved: true,
+    retention: "save",
+  })));
   const [retention, setRetention] = useState<"delete" | "save">("delete");
-  const [personLabel, setPersonLabel] = useState("");
+  const [personName, setPersonName] = useState("");
+  const [personRole, setPersonRole] = useState("");
   const [saved, setSaved] = useState<Array<{ id: string; personLabel: string; image: string }>>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const publish = (next: CastRow[]) => {
+    setCast(next);
+    onPhotosChange?.(next.map((person) => person.url));
+    onCastChange?.(next.map(({ uploadId, name, role }) => ({ uploadId, name, role })));
+  };
+
   useEffect(() => {
     fetch("/api/saved-photos", { credentials: "include" })
       .then((res) => (res.ok ? res.json() : []))
-      .then((people) => {
+      .then((people: Array<{ id: string; personLabel: string; image: string }>) => {
         setSaved(people);
-        if (initialUploadIds.length > 0) {
-          onPhotosChange?.(initialUploadIds.map((id) => `/api/uploads/${id}`));
-        }
+        if (initialUploadIds.length === 0) return;
+        const next = initialUploadIds.slice(0, MAX_CAST_SIZE).map((id) => {
+          const person = people.find((item) => item.id === id);
+          return {
+            uploadId: id,
+            name: person?.personLabel || "Saved person",
+            role: "character",
+            url: person?.image || `/api/uploads/${id}`,
+            saved: true,
+            retention: "save" as const,
+          };
+        });
+        publish(next);
       })
       .catch(() => setSaved([]));
   }, []);
@@ -33,15 +60,17 @@ export function PhotoUpload({ label, description, onPhotosChange, initialUploadI
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = e.target.files;
     if (!selectedFiles || selectedFiles.length === 0) return;
+    if (cast.length >= MAX_CAST_SIZE) {
+      setError(`This book can include up to ${MAX_CAST_SIZE} people.`);
+      return;
+    }
 
     setUploading(true);
     setError(null);
     const formData = new FormData();
     formData.append("retention", retention);
-    if (personLabel.trim()) formData.append("personLabel", personLabel.trim());
-    for (let i = 0; i < selectedFiles.length; i++) {
-      formData.append("photos", selectedFiles[i]);
-    }
+    formData.append("personLabel", personName.trim() || "New person");
+    formData.append("photos", selectedFiles[0]);
 
     try {
       const res = await fetch("/api/uploads", {
@@ -49,18 +78,23 @@ export function PhotoUpload({ label, description, onPhotosChange, initialUploadI
         body: formData,
         credentials: "include",
       });
-
-      if (res.ok) {
-        const uploads = await res.json();
-        const urls = uploads.map((u: any) => u.path);
-        const newFiles = [...files, ...urls];
-        setFiles(newFiles);
-        setUploadIds((prev) => [...prev, ...uploads.map((u: any) => u.id)]);
-        onPhotosChange?.(newFiles);
-      } else {
+      if (!res.ok) {
         const data = await res.json().catch(() => null);
         setError(data?.message || "Upload failed. Please try a JPEG, PNG, WebP, or GIF under 10MB.");
+        return;
       }
+      const uploads = await res.json();
+      const uploaded = uploads[0];
+      publish([...cast, {
+        uploadId: uploaded.id,
+        name: personName.trim() || uploaded.personLabel || "New person",
+        role: personRole.trim() || "character",
+        url: uploaded.retention === "save" ? uploaded.path : `/api/uploads/${uploaded.id}`,
+        saved: uploaded.retention === "save",
+        retention,
+      }]);
+      setPersonName("");
+      setPersonRole("");
     } catch (err) {
       console.error("Upload failed:", err);
       setError("Upload failed. Please try again.");
@@ -70,78 +104,22 @@ export function PhotoUpload({ label, description, onPhotosChange, initialUploadI
     }
   };
 
-  const removeFile = async (index: number) => {
-    const url = files[index];
-    const uploadId = url.split("/").pop();
-    const newFiles = files.filter((_, i) => i !== index);
-    setFiles(newFiles);
-    onPhotosChange?.(newFiles);
-
-    if (!uploadId) return;
-    try {
-      await fetch(`/api/uploads/${uploadId}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-    } catch (err) {
-      console.error("Failed to delete reference image:", err);
-    }
+  const removePerson = async (index: number) => {
+    const person = cast[index];
+    publish(cast.filter((_, i) => i !== index));
+    if (!person || person.saved || person.retention === "save") return;
+    await fetch(`/api/uploads/${person.uploadId}`, { method: "DELETE", credentials: "include" }).catch(() => {});
   };
 
   return (
     <div className="w-full">
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        className="hidden"
-        onChange={handleUpload}
-        data-testid="input-photo-upload"
-      />
+      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} data-testid="input-photo-upload" />
       <div className="mb-2">
         <h4 className="font-bold text-sm">{label}</h4>
         <p className="text-xs text-muted-foreground">{description}</p>
+        <p className="text-xs text-muted-foreground mt-1">Cast limit: {MAX_CAST_SIZE} people. {cast.length} selected.</p>
         {error && <p className="text-xs text-destructive mt-1">{error}</p>}
       </div>
-
-      <fieldset className="mb-3 space-y-2">
-        <legend className="text-xs font-bold mb-1">What should happen to these photos?</legend>
-        <label className="flex gap-2 text-xs items-start">
-          <input type="radio" name="photo-retention" checked={retention === "delete"} onChange={() => setRetention("delete")} />
-          <span>Delete my photos right after my illustrations are made</span>
-        </label>
-        <label className="flex gap-2 text-xs items-start">
-          <input type="radio" name="photo-retention" checked={retention === "save"} onChange={() => setRetention("save")} />
-          <span>Save my photos to my account so I can make more books without re-uploading</span>
-        </label>
-        {retention === "save" && (
-          <input
-            value={personLabel}
-            onChange={(event) => setPersonLabel(event.target.value)}
-            placeholder="Name or label for this person"
-            className="w-full border rounded-md px-2 py-1 text-xs"
-          />
-        )}
-        {uploadIds.length > 0 && (
-          <button
-            type="button"
-            className="text-xs underline"
-            onClick={async () => {
-              const next = retention === "delete" ? "save" : "delete";
-              setRetention(next);
-              await Promise.all(uploadIds.map((id) => fetch(`/api/uploads/${id}/retention`, {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify({ retention: next, personLabel }),
-              })));
-            }}
-          >
-            Switch this book's photo choice before generation
-          </button>
-        )}
-      </fieldset>
 
       {saved.length > 0 && (
         <div className="mb-3">
@@ -151,15 +129,16 @@ export function PhotoUpload({ label, description, onPhotosChange, initialUploadI
               <button
                 key={person.id}
                 type="button"
-                className="border rounded-lg p-1 text-xs"
-                onClick={() => {
-                  const url = `/api/uploads/${person.id}`;
-                  if (files.includes(url)) return;
-                  const next = [...files, url];
-                  setFiles(next);
-                  setUploadIds((prev) => [...prev, person.id]);
-                  onPhotosChange?.(next);
-                }}
+                disabled={cast.length >= MAX_CAST_SIZE || cast.some((member) => member.uploadId === person.id)}
+                className="border rounded-lg p-1 text-xs disabled:opacity-40"
+                onClick={() => publish([...cast, {
+                  uploadId: person.id,
+                  name: person.personLabel,
+                  role: "character",
+                  url: person.image,
+                  saved: true,
+                  retention: "save",
+                }])}
               >
                 <img src={person.image} alt="" className="w-12 h-12 object-cover rounded" />
                 <span>{person.personLabel}</span>
@@ -169,39 +148,66 @@ export function PhotoUpload({ label, description, onPhotosChange, initialUploadI
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        {files.map((url, i) => (
-          <div key={i} className="relative aspect-square rounded-xl overflow-hidden group border border-border">
-            <img src={url} alt="Character reference" className="w-full h-full object-cover" />
-            <button
-              onClick={() => removeFile(i)}
-              className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-              data-testid={`button-remove-photo-${i}`}
-            >
-              <X size={12} />
-            </button>
+      <div className="space-y-2 mb-3">
+        {cast.map((person, index) => (
+          <div key={person.uploadId} className="flex gap-2 items-center border rounded-lg p-2">
+            <img src={person.url} alt="" className="w-10 h-10 object-cover rounded" />
+            <div className="flex-1">
+              <input
+                value={person.name}
+                onChange={(event) => publish(cast.map((member, i) => i === index ? { ...member, name: event.target.value } : member))}
+                className="w-full border rounded px-2 py-1 text-xs mb-1"
+                aria-label="Character name"
+              />
+              <input
+                value={person.role}
+                onChange={(event) => publish(cast.map((member, i) => i === index ? { ...member, role: event.target.value } : member))}
+                className="w-full border rounded px-2 py-1 text-xs"
+                aria-label="Character role"
+              />
+              {!person.saved && (
+                <label className="flex gap-1 text-xs mt-1">
+                  <input
+                    type="checkbox"
+                    checked={person.retention === "save"}
+                    onChange={async (event) => {
+                      const nextRetention = event.target.checked ? "save" : "delete";
+                      await fetch(`/api/uploads/${person.uploadId}/retention`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ retention: nextRetention, personLabel: person.name }),
+                      });
+                      publish(cast.map((member, i) => i === index ? { ...member, retention: nextRetention, saved: nextRetention === "save" } : member));
+                    }}
+                  />
+                  Save this photo to my account
+                </label>
+              )}
+            </div>
+            <button type="button" onClick={() => removePerson(index)} aria-label="Remove person"><X size={14} /></button>
           </div>
         ))}
-
-        {files.length < 5 && (
-          <div
-            onClick={() => inputRef.current?.click()}
-            className="aspect-square rounded-xl border-2 border-dashed border-muted-foreground/20 hover:border-primary/50 hover:bg-primary/5 flex flex-col items-center justify-center cursor-pointer transition-colors"
-            data-testid="button-add-photo"
-          >
-            {uploading ? (
-              <Loader2 size={24} className="animate-spin text-primary" />
-            ) : (
-              <>
-                <div className="w-10 h-10 rounded-full bg-secondary text-primary-foreground flex items-center justify-center mb-2">
-                  <Upload size={18} />
-                </div>
-                <span className="text-xs font-bold text-primary">Upload reference image</span>
-              </>
-            )}
-          </div>
-        )}
       </div>
+
+      {cast.length < MAX_CAST_SIZE && (
+        <div className="border rounded-xl p-3 space-y-2">
+          <p className="text-xs font-bold">Add a new person</p>
+          <input value={personName} onChange={(event) => setPersonName(event.target.value)} placeholder="Name" className="w-full border rounded px-2 py-1 text-xs" />
+          <input value={personRole} onChange={(event) => setPersonRole(event.target.value)} placeholder="Role, such as Dad or Grandma" className="w-full border rounded px-2 py-1 text-xs" />
+          <label className="flex gap-2 text-xs items-start">
+            <input type="radio" checked={retention === "delete"} onChange={() => setRetention("delete")} />
+            <span>Delete my photos right after my illustrations are made</span>
+          </label>
+          <label className="flex gap-2 text-xs items-start">
+            <input type="radio" checked={retention === "save"} onChange={() => setRetention("save")} />
+            <span>Save my photos to my account so I can make more books without re-uploading</span>
+          </label>
+          <button type="button" onClick={() => inputRef.current?.click()} className="text-xs font-bold text-primary" data-testid="button-add-photo">
+            {uploading ? <Loader2 size={16} className="animate-spin" /> : <span className="inline-flex items-center gap-1"><Upload size={14} /> Upload photo</span>}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

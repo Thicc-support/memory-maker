@@ -111,6 +111,11 @@ export const generateStorySchema = z.object({
   messages: z.array(z.any()).max(500).optional(),
   uploadIds: z.array(z.string().max(100)).max(5).optional(),
   photos: z.array(z.string().max(300)).max(5).optional(),
+  cast: z.array(z.object({
+    uploadId: z.string().max(100),
+    name: z.string().max(120),
+    role: z.string().max(120),
+  })).max(5).optional(),
 }).strict();
 
 export const generateIllustrationSchema = z.object({

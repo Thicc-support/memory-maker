@@ -176,10 +176,28 @@ interface StoryInput {
     preferredStyles?: string[];
     totalBooks?: number;
   };
+  cast?: Array<{ name: string; role: string; hasReferenceImage?: boolean }>;
 }
 
 export function pageCountForLength(bookLength?: string, recipientAge?: string): number {
   return totalPagesForLength(bookLength, recipientAge);
+}
+
+export function buildStoryPromptForTests(input: StoryInput): string {
+  return buildStoryPrompt(input);
+}
+
+export function buildIllustrationPromptForTests(
+  pageText: string,
+  style: string,
+  recipientName: string,
+  theme: string,
+  pageNumber: number,
+  totalPages: number,
+  imagePrompt?: string,
+  cast: Array<{ name: string; role: string }> = [],
+): string {
+  return buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages, imagePrompt, cast);
 }
 
 function buildStoryPrompt(input: StoryInput): string {
@@ -236,6 +254,7 @@ Details:
 - Product length/tier: ${input.bookLength || "32 pages"}
 - Dedication: ${dedication || "none provided"}
 - Visual style: ${input.style || "whimsical"}
+${(input.cast || []).length ? `- Cast, include every person and keep each likeness consistent:\n${(input.cast || []).map((person, index) => `  ${index + 1}. ${person.name}, role: ${person.role}${person.hasReferenceImage ? ", reference image attached" : ""}`).join("\n")}` : ""}
 ${profileSection}${preferencesSection}
 
 Interview answers from the person creating this book:
@@ -481,6 +500,7 @@ function buildIllustrationPrompt(
   pageNumber: number,
   totalPages: number,
   imagePrompt?: string,
+  cast: Array<{ name: string; role: string }> = [],
 ): string {
   const stylePrompts: Record<string, string> = {
     classic: "elegant traditional storybook illustration, loose watercolor and ink, warm colors, detailed backgrounds, classic children's book art",
@@ -500,6 +520,7 @@ ${imagePrompt ? "This is a full-bleed action page. Leave the lower fifth of the 
 
 Theme: ${theme}
 Character name: ${recipientName}
+${cast.length ? `Cast in this book, match each attached reference image in order:\n${cast.map((person, index) => `${index + 1}. ${person.name}, role: ${person.role}`).join("\n")}` : ""}
 
 Art style: ${styleDesc}
 
@@ -611,6 +632,7 @@ export async function generateIllustration(
   totalPages: number,
   imagePrompt?: string,
   references: ReferencePhoto[] = [],
+  cast: Array<{ name: string; role: string }> = [],
 ): Promise<string> {
   // TODO(fast-follow): accept uploaded character reference photo bytes and pass
   // them into generateGeminiIllustration() / generateOpenAIIllustration().
@@ -638,7 +660,7 @@ export async function generateIllustration(
     return MOCK_PNG_DATA_URL;
   }
 
-  const prompt = buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages, imagePrompt);
+  const prompt = buildIllustrationPrompt(pageText, style, recipientName, theme, pageNumber, totalPages, imagePrompt, cast);
 
   const imageProvider = getImageProvider();
   if (imageProvider === "google" || imageProvider === "gemini") {

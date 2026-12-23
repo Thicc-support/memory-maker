@@ -112,6 +112,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
     coverMood: "",
     coverSetting: "",
     photos: (initialDraft?.photos || []) as string[],
+    cast: (initialDraft?.cast || []) as Array<{ uploadId: string; name: string; role: string }>,
     interviewAnswers: (initialDraft?.interviewAnswers || {}) as Record<string, string>,
     messages: [] as any[],
   });
@@ -714,6 +715,7 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
                     description="Your photos, your choice: delete them right after your book is made, or save them privately to make more books."
                     initialUploadIds={(draft.photos || []).map((url) => url.split("/").pop() || "").filter(Boolean)}
                     onPhotosChange={(urls) => setDraft(prev => ({ ...prev, photos: urls }))}
+                    onCastChange={(cast) => setDraft(prev => ({ ...prev, cast }))}
                   />
                   <Button size="sm" onClick={() => {
                     addMessage({ id: Date.now().toString(), role: "user", content: "Photos added or skipped" });

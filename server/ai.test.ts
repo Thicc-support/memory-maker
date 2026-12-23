@@ -205,6 +205,32 @@ describe("mocked provider SDK calls", () => {
     assert.equal(referencedParts[1]?.inlineData?.data, "ZmFrZQ==");
   });
 
+  test("story and illustration prompts name every cast member", async () => {
+    const { buildStoryPromptForTests, buildIllustrationPromptForTests } = await import("./ai");
+    const story = buildStoryPromptForTests({
+      recipientName: "Mia",
+      recipientAge: "5",
+      theme: "Adventure",
+      subject: "Mia",
+      bookType: "Story Book",
+      style: "whimsical",
+      interviewAnswers: {},
+      messages: [],
+      cast: [
+        { name: "Dad", role: "skydiver", hasReferenceImage: true },
+        { name: "Grandma", role: "grandmother", hasReferenceImage: true },
+      ],
+    });
+    assert.match(story, /Dad, role: skydiver/);
+    assert.match(story, /Grandma, role: grandmother/);
+    const illustration = buildIllustrationPromptForTests("Dad and Grandma wave.", "whimsical", "Mia", "Adventure", 1, 24, undefined, [
+      { name: "Dad", role: "skydiver" },
+      { name: "Grandma", role: "grandmother" },
+    ]);
+    assert.match(illustration, /Dad, role: skydiver/);
+    assert.match(illustration, /Grandma, role: grandmother/);
+  });
+
   test("OpenAI fallbacks use gpt-6.2-sol and gpt-image-2.6-flare without response_format", async () => {
     process.env.STORY_PROVIDER = "openai";
     process.env.IMAGE_PROVIDER = "openai";

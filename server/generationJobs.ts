@@ -277,6 +277,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           style,
           interviewAnswers: payload.interviewAnswers || {},
           messages: payload.messages || [],
+          cast: (payload.cast || []).map((person) => ({ ...person, hasReferenceImage: true })),
           profileContext: await loadProfileContext(job.userId, payload.profileId),
           customerPreferences: customerInsightsData ? {
             preferredThemes: customerInsightsData.preferredThemes as string[],
@@ -367,6 +368,7 @@ export async function processGenerationJob(jobId: string): Promise<void> {
           pages.length,
           page.imagePrompt,
           references,
+          (payload.cast || []).map((person) => ({ name: person.name, role: person.role })),
         );
         const objectKey = await persistGeneratedIllustration({
           userId: job!.userId,

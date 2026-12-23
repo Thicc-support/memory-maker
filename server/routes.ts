@@ -69,6 +69,23 @@ import {
 } from "./uploads";
 
 
+async function resolveCast(userId: string, draftData: Record<string, any>) {
+  const requested = Array.isArray(draftData.cast) ? draftData.cast : [];
+  const ids = collectUploadIds(draftData);
+  const cast = [];
+  for (const uploadId of ids) {
+    const upload = await storage.getUpload(uploadId);
+    if (!upload || upload.userId !== userId) continue;
+    const requestedMember = requested.find((member: { uploadId?: string }) => member.uploadId === uploadId);
+    cast.push({
+      uploadId,
+      name: String(requestedMember?.name || upload.personLabel || upload.filename || "Saved person").slice(0, 120),
+      role: String(requestedMember?.role || "character").slice(0, 120),
+    });
+  }
+  return cast;
+}
+
 function collectUploadIds(draftData: Record<string, any>): string[] {
   const raw = [
     ...(Array.isArray(draftData.uploadIds) ? draftData.uploadIds : []),
@@ -743,6 +760,7 @@ export async function registerRoutes(
             messages: draftData.messages || [],
             usageEventId: eventId,
             uploadIds: collectUploadIds(draftData),
+            cast: await resolveCast(req.user!.id, draftData),
           },
         });
 

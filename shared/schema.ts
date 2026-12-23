@@ -91,6 +91,7 @@ export const books = pgTable("books", {
   format: text("format").notNull().default("digital"),
   status: text("status").notNull().default("generated"),
   draftId: varchar("draft_id"),
+  shareToken: text("share_token"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -120,6 +121,8 @@ export const orders = pgTable("orders", {
   format: text("format").notNull(),
   status: text("status").notNull().default("pending"),
   amount: integer("amount").notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  creditCents: integer("credit_cents").notNull().default(0),
   stripeSessionId: text("stripe_session_id"),
   stripePaymentId: text("stripe_payment_id"),
   shippingAddress: jsonb("shipping_address").$type<OrderShippingAddress>(),
@@ -268,6 +271,7 @@ export type GenerationStoryPayload = {
   interviewAnswers?: Record<string, string>;
   messages?: unknown[];
   usageEventId?: string;
+  uploadIds?: string[];
 };
 
 // Persistent book-generation jobs coordinated in Postgres across Autoscale instances.

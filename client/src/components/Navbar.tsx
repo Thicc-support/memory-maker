@@ -44,7 +44,7 @@ export function Navbar() {
         <div className="hidden md:flex gap-8 items-center font-medium text-muted-foreground">
           <Link href="/" className="hover:text-primary transition-colors no-underline">Home</Link>
           <a href="/#how-it-works" className="hover:text-primary transition-colors">How it Works</a>
-          <a href="/#examples" className="hover:text-primary transition-colors">Examples</a>
+          <Link href="/examples" className="hover:text-primary transition-colors no-underline">Examples</Link>
           <Link href="/pricing" className="hover:text-primary transition-colors no-underline" data-testid="link-nav-pricing">Pricing</Link>
         </div>
 

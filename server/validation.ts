@@ -109,6 +109,8 @@ export const generateStorySchema = z.object({
   selectedStyle: z.string().max(100).optional(),
   interviewAnswers: z.record(z.string()).optional(),
   messages: z.array(z.any()).max(500).optional(),
+  uploadIds: z.array(z.string().max(100)).max(5).optional(),
+  photos: z.array(z.string().max(300)).max(5).optional(),
 }).strict();
 
 export const generateIllustrationSchema = z.object({

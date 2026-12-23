@@ -51,6 +51,13 @@ export function FAQ() {
           </AccordionContent>
         </AccordionItem>
 
+        <AccordionItem value="item-photos-deleted">
+          <AccordionTrigger className="text-lg font-bold">What happens to reference photos?</AccordionTrigger>
+          <AccordionContent className="text-muted-foreground text-base leading-relaxed">
+            Reference photos are permanently deleted right after your illustrations are made. If illustration fails, the photos are deleted then too. Unused uploads are also removed after a short safety window.
+          </AccordionContent>
+        </AccordionItem>
+
         <AccordionItem value="item-6">
           <AccordionTrigger className="text-lg font-bold">Are my photos and family details safe?</AccordionTrigger>
           <AccordionContent className="text-muted-foreground text-base leading-relaxed">

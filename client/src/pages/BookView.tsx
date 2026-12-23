@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { BookPreview } from "@/components/BookPreview";
 import { useAuth } from "@/lib/auth";
 import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface PrintOrder {
   id: string;
@@ -68,6 +69,20 @@ export default function BookView() {
     );
   }
 
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+
+  const createShareLink = async () => {
+    const res = await fetch(`/api/books/${book.id}/share`, { method: "POST", credentials: "include" });
+    if (!res.ok) return;
+    const data = await res.json();
+    setShareUrl(`${window.location.origin}${data.url}`);
+  };
+
+  const revokeShareLink = async () => {
+    await fetch(`/api/books/${book.id}/share`, { method: "DELETE", credentials: "include" });
+    setShareUrl(null);
+  };
+
   const handleFavorite = async () => {
     try {
       await fetch("/api/favorites", {
@@ -101,6 +116,11 @@ export default function BookView() {
             )}
           </div>
         ))}
+        <div className="mb-6 bg-white rounded-2xl border border-border p-5 flex flex-wrap gap-3 items-center">
+          <Button variant="outline" className="rounded-full" onClick={createShareLink}>Create share link</Button>
+          <Button variant="outline" className="rounded-full" onClick={revokeShareLink}>Revoke share link</Button>
+          {shareUrl && <a className="text-sm text-primary underline break-all" href={shareUrl}>{shareUrl}</a>}
+        </div>
         <BookPreview
           bookId={book.id}
           title={book.title}

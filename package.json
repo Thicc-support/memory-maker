@@ -9,7 +9,7 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
-    "test": "tsx --test --test-force-exit server/ai.test.ts server/hardening.test.ts server/generationJobs.test.ts server/pdfExport.test.ts server/rpi.test.ts server/admin.test.ts server/booklet.test.ts",
+    "test": "tsx --test --test-force-exit server/ai.test.ts server/hardening.test.ts server/generationJobs.test.ts server/pdfExport.test.ts server/rpi.test.ts server/admin.test.ts server/booklet.test.ts server/commerce.test.ts",
     "db:push": "drizzle-kit push"
   },
   "overrides": {

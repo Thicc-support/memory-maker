@@ -30,6 +30,8 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
   const [editText, setEditText] = useState("");
   const [regenerating, setRegenerating] = useState<number | null>(null);
   const [pages, setPages] = useState<BookPage[]>(initialPages || []);
+  const [quantity, setQuantity] = useState(1);
+  const [quote, setQuote] = useState<{ amount: number; creditCents: number } | null>(null);
   const [ordering, setOrdering] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [canDownloadPdf, setCanDownloadPdf] = useState(Boolean(canDownloadPdfProp));
@@ -131,7 +133,7 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
       const res = await fetch("/api/checkout/create-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookId, format: checkoutFormat }),
+        body: JSON.stringify({ bookId, format: checkoutFormat, quantity }),
         credentials: "include",
       });
       const data = await res.json();
@@ -348,6 +350,8 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
       )}
 
       <div className="mt-12 bg-white p-8 rounded-2xl shadow-lg border border-border">
+        <p className="font-bold text-lg">Preview every page before you buy</p>
+        <p className="text-sm text-muted-foreground mt-1 mb-6">Reference photos are permanently deleted right after your illustrations are made.</p>
         <h3 className="font-bold text-xl mb-6">Choose your edition</h3>
         <FormatSelector selected={format} onChange={setFormat} />
 
@@ -361,6 +365,19 @@ export function BookPreview({ bookId, title = "Your Story", pages: initialPages,
               <Button variant="outline" size="lg" className="rounded-full" onClick={onFavorite} data-testid="button-favorite-book">
                 <Heart size={18} className="mr-2" /> Favorite
               </Button>
+            )}
+            {format !== "digital" && (
+              <label className="text-sm flex items-center gap-2">
+                Copies
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={quantity}
+                  onChange={(event) => setQuantity(Math.max(1, Math.min(10, Number(event.target.value) || 1)))}
+                  className="w-16 border rounded-md px-2 py-1"
+                />
+              </label>
             )}
             <Button
               size="lg"

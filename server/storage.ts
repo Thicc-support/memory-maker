@@ -17,6 +17,7 @@ export interface IStorage {
 
   getBooksByUser(userId: string): Promise<Book[]>;
   getBook(id: string): Promise<Book | undefined>;
+  getBookByShareToken(token: string): Promise<Book | undefined>;
   createBook(book: InsertBook): Promise<Book>;
   updateBook(id: string, data: Partial<InsertBook>): Promise<Book | undefined>;
 
@@ -43,6 +44,7 @@ export interface IStorage {
   getUploadsByUser(userId: string): Promise<Upload[]>;
   getUploadsCreatedBefore(cutoff: Date, limit: number): Promise<Upload[]>;
   claimUpload(id: string, userId?: string): Promise<Upload | undefined>;
+  updateUploadPath(id: string, path: string): Promise<void>;
   claimExpiredUpload(id: string, cutoff: Date): Promise<Upload | undefined>;
 
   getStoryProfilesByUser(userId: string): Promise<StoryProfile[]>;
@@ -119,6 +121,11 @@ export class DatabaseStorage implements IStorage {
 
   async getBook(id: string): Promise<Book | undefined> {
     const [book] = await db.select().from(books).where(eq(books.id, id));
+    return book;
+  }
+
+  async getBookByShareToken(token: string): Promise<Book | undefined> {
+    const [book] = await db.select().from(books).where(eq(books.shareToken, token));
     return book;
   }
 
@@ -282,6 +289,10 @@ export class DatabaseStorage implements IStorage {
       .from(uploads)
       .where(or(isNull(uploads.createdAt), lt(uploads.createdAt, cutoff)))
       .limit(limit);
+  }
+
+  async updateUploadPath(id: string, path: string): Promise<void> {
+    await db.update(uploads).set({ path }).where(eq(uploads.id, id));
   }
 
   async claimUpload(id: string, userId?: string): Promise<Upload | undefined> {

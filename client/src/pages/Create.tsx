@@ -79,6 +79,27 @@ export default function Create() {
     const params = new URLSearchParams(searchString);
     const draftParam = params.get("draft");
     const profileParam = params.get("profile");
+    const templateParam = params.get("template");
+
+    if (templateParam) {
+      fetch(`/api/examples/${templateParam}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((example) => {
+          if (!example) return;
+          setLoadedDraft({
+            title: example.title,
+            recipientName: example.recipientName,
+            recipientAge: example.age,
+            subject: example.subject,
+            theme: example.theme,
+            bookLength: example.bookLength,
+            selectedStyle: example.style,
+            interviewAnswers: { dedication: example.dedication, templateSummary: example.summary },
+          });
+          setSelectedStyle(example.style);
+        })
+        .catch(() => {});
+    }
 
     if (profileParam && user) {
       setSelectedProfileId(profileParam);
@@ -162,6 +183,7 @@ export default function Create() {
             selectedCoverOption,
           },
           messages: draftData.messages || [],
+          photos: draftData.photos || [],
         };
 
         if (draftId) {
@@ -267,6 +289,7 @@ export default function Create() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           draftId,
+          photos: draftData.photos || [],
           selectedStyle: selectedStyle || "whimsical",
           recipientName: draftData.recipientName,
           recipientAge: draftData.recipientAge,

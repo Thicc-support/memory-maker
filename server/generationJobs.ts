@@ -3,6 +3,7 @@ import pLimit from "p-limit";
 import type { GenerationJob, GenerationPageStatus, GenerationStoryPayload } from "@shared/schema";
 import { generateIllustration, generateStory, getImageProvider, getStoryProvider, pageCountForLength } from "./ai";
 import { persistGeneratedIllustration } from "./bookImages";
+import { consumeReferenceImages } from "./uploads";
 import { pool } from "./db";
 import { completeAiUsage } from "./quotas";
 import { storage } from "./storage";
@@ -217,6 +218,13 @@ async function finishUsage(payload: GenerationStoryPayload, status: "success" | 
   }).catch(() => {});
 }
 
+async function releaseReferenceImages(job: GenerationJob): Promise<void> {
+  const payload = (job.storyPayload || {}) as GenerationStoryPayload;
+  const uploadIds = payload.uploadIds || [];
+  if (uploadIds.length === 0) return;
+  await consumeReferenceImages(storage, uploadIds, job.userId);
+}
+
 async function markJobFailed(job: GenerationJob, error: string, pageStatuses?: GenerationPageStatus[]) {
   const statuses = pageStatuses || job.pageStatuses || [];
   const counts = countStatuses(statuses);
@@ -229,6 +237,9 @@ async function markJobFailed(job: GenerationJob, error: string, pageStatuses?: G
     completedAt: new Date(),
     updatedAt: new Date(),
     workerId: null,
+  });
+  await releaseReferenceImages(job).catch((err) => {
+    console.error("Failed to delete reference images after generation failure:", err);
   });
 }
 
@@ -416,6 +427,9 @@ export async function processGenerationJob(jobId: string): Promise<void> {
       updatedAt: new Date(),
       workerId: null,
     });
+    await releaseReferenceImages(job).catch((err) => {
+      console.error("Failed to delete reference images after generation:", err);
+    });
     await finishUsage(payload, "success", started);
   } catch (err) {
     console.error("Book generation job failed:", redactForLog(err));
@@ -423,6 +437,12 @@ export async function processGenerationJob(jobId: string): Promise<void> {
     if (latest && latest.status === "running") {
       const storageIssue = err instanceof Error && /object storage/i.test(err.message);
       await markJobFailed(latest, storageIssue ? safeErrorMessage("storage") : safeErrorMessage("generic"));
+    }
+    const latestJob = await storage.getGenerationJob(jobId);
+    if (latestJob) {
+      await releaseReferenceImages(latestJob).catch((releaseErr) => {
+        console.error("Failed to delete reference images after generation error:", releaseErr);
+      });
     }
     await finishUsage(payload, "error", started);
   } finally {

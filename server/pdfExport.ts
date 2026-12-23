@@ -20,7 +20,7 @@ export const PDF_CHECKOUT_MESSAGE =
 const PAGE_MARGIN = 48;
 const MAX_PDF_IMAGE_BYTES = 12 * 1024 * 1024;
 const APP_IMAGE_RE = /^\/api\/books\/([^/?#]+)\/pages\/(\d+)\/image(?:\?.*)?$/;
-const PUBLIC_IMAGE_RE = /^\/images\/[a-zA-Z0-9._/-]+$/;
+const PUBLIC_IMAGE_RE = /^\/(?:images|examples)\/[a-zA-Z0-9._/-]+$/;
 
 export type PdfBook = Pick<Book, "id" | "userId" | "title" | "recipientName" | "theme" | "style" | "pages">;
 

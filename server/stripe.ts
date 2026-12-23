@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import type { Express, Request, Response, NextFunction } from "express";
 import express from "express";
 import { storage } from "./storage";
+import { quoteBookOrder } from "./pricing";
 import { refreshRpiOrderStatus, schedulePhysicalFulfillment } from "./fulfillment";
 
 
@@ -190,10 +191,11 @@ export function registerStripeRoutes(app: Express) {
     requireAuth,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const { bookId, format, shippingAddress } = req.body as {
+        const { bookId, format, shippingAddress, quantity } = req.body as {
           bookId: string;
           format: keyof typeof BOOK_PRICES;
           shippingAddress?: any;
+          quantity?: number;
         };
 
         if (!bookId || !format || !BOOK_PRICES[format]) {
@@ -208,10 +210,17 @@ export function registerStripeRoutes(app: Express) {
         const user = await storage.getUser((req.user as any).id);
         const priceInfo = BOOK_PRICES[format];
 
-        // Apply subscription discount if any
-        let amount: number = priceInfo.amount;
-        if (user?.subscriptionTier === "storyteller") amount = Math.round(amount * 0.8);
-        if (user?.subscriptionTier === "family") amount = Math.round(amount * 0.7);
+        const priorOrders = await storage.getOrdersByBook(user!.id, bookId);
+        const paidDigital = priorOrders.find((order) => order.status === "paid" && order.format === "digital");
+        const alreadyCredited = priorOrders.some((order) => order.status === "paid" && (order.creditCents || 0) > 0);
+        const quote = quoteBookOrder({
+          format,
+          quantity,
+          paidDigitalCents: paidDigital ? BOOK_PRICES.digital.amount : 0,
+          alreadyCredited,
+          subscriptionTier: user?.subscriptionTier,
+        });
+        const amount = quote.amount;
 
         const order = await storage.createOrder({
           userId: user!.id,
@@ -219,6 +228,8 @@ export function registerStripeRoutes(app: Express) {
           format,
           status: "pending",
           amount,
+          quantity: quote.quantity,
+          creditCents: quote.creditCents,
           shippingAddress: shippingAddress || null,
           stripeSessionId: null,
           stripePaymentId: null,
@@ -235,8 +246,10 @@ export function registerStripeRoutes(app: Express) {
               price_data: {
                 currency: "usd",
                 product_data: {
-                  name: `${book.title} — ${priceInfo.name}`,
-                  description: `Custom AI-illustrated book for ${book.recipientName || "you"}`,
+                  name: `${book.title} — ${priceInfo.name}${quote.quantity > 1 ? ` × ${quote.quantity}` : ""}`,
+                  description: quote.creditCents
+                    ? `Includes a $${(quote.creditCents / 100).toFixed(2)} digital-purchase credit`
+                    : `Custom AI-illustrated book for ${book.recipientName || "you"}`,
                 },
                 unit_amount: amount,
               },

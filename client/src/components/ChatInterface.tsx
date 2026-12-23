@@ -99,20 +99,20 @@ export function ChatInterface({ onComplete, onUpdateDraft, initialDraft }: ChatI
   const messagesEndRef = useRef<HTMLDivElement>(null);
   
   const [draft, setDraft] = useState({
-    recipient: "",
-    recipientRelationship: "",
-    subject: "",
-    theme: "",
-    bookType: "",
-    bookLength: "",
-    recipientName: "",
-    recipientAge: "",
-    title: "",
+    recipient: initialDraft?.recipient || "",
+    recipientRelationship: initialDraft?.recipientRelationship || "",
+    subject: initialDraft?.subject || "",
+    theme: initialDraft?.theme || "",
+    bookType: initialDraft?.bookType || "",
+    bookLength: initialDraft?.bookLength || "",
+    recipientName: initialDraft?.recipientName || "",
+    recipientAge: initialDraft?.recipientAge || "",
+    title: initialDraft?.title || "",
     coverSubject: "",
     coverMood: "",
     coverSetting: "",
     photos: [] as string[],
-    interviewAnswers: {} as Record<string, string>,
+    interviewAnswers: (initialDraft?.interviewAnswers || {}) as Record<string, string>,
     messages: [] as any[],
   });
 

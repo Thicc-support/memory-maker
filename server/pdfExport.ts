@@ -109,7 +109,7 @@ export async function loadPdfPageImage(options: {
     return loadPdfPageImage({ ...options, pageIndex: nestedIndex, image: nested });
   }
 
-  if (image.startsWith("/images/")) {
+  if (image.startsWith("/images/") || image.startsWith("/examples/")) {
     return loadPublicImage(image);
   }
 

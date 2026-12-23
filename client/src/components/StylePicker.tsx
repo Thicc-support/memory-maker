@@ -1,4 +1,4 @@
-import { BOOK_STYLES } from "@shared/bookStyles";
+import { CUSTOMER_BOOK_STYLES } from "@shared/bookStyles";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -15,13 +15,13 @@ export function StylePicker({
     <div>
       <p className="text-xs uppercase tracking-[0.2em] text-primary font-bold mb-3">Compare styles</p>
       <div className="flex gap-3 overflow-x-auto pb-3 mb-5" data-testid="style-thumbnail-strip">
-        {BOOK_STYLES.map((style) => (
+        {CUSTOMER_BOOK_STYLES.map((style) => (
           <button
             key={style.key}
             type="button"
             onClick={() => onSelect(style.key)}
             className={cn(
-              "shrink-0 w-20 rounded-xl border-2 overflow-hidden bg-white text-left",
+              "shrink-0 w-24 rounded-xl border-2 overflow-hidden bg-white text-left",
               selectedStyle === style.key ? "border-primary ring-2 ring-primary/20" : "border-slate-200 hover:border-slate-300",
             )}
             data-testid={`thumb-style-${style.key}`}
@@ -30,12 +30,13 @@ export function StylePicker({
           >
             <img src={style.thumbnail} alt="" className="w-full aspect-square object-cover bg-slate-100" />
             <span className="block px-1.5 py-1 text-[10px] font-bold leading-tight">{style.name}</span>
+            {style.wildcard ? <span className="block px-1.5 pb-1 text-[10px] font-bold uppercase tracking-wide text-primary-foreground">Wildcard</span> : null}
           </button>
         ))}
       </div>
 
       <div className={cn("grid gap-4", compact ? "grid-cols-2" : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3")}>
-        {BOOK_STYLES.map((style) => (
+        {CUSTOMER_BOOK_STYLES.map((style) => (
           <button
             key={style.key}
             type="button"
@@ -65,6 +66,7 @@ export function StylePicker({
             <div className="p-4">
               <h3 className="font-heading font-semibold text-lg mb-1 group-hover:text-primary transition-colors">
                 {style.name}
+                {style.wildcard ? <span className="ml-2 text-xs font-bold uppercase tracking-wide text-primary-foreground">Wildcard</span> : null}
               </h3>
               <p className="text-sm text-muted-foreground leading-relaxed">
                 {style.description}

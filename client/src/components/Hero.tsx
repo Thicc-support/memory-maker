@@ -1,70 +1,57 @@
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { motion } from "framer-motion";
-import heroImage from "@/assets/images/hero-story-magic.png";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 export function Hero() {
   return (
-    <section className="relative min-h-[90vh] flex flex-col md:flex-row items-center justify-between px-6 md:px-12 pt-10 pb-20 overflow-hidden">
-      <div className="w-full md:w-1/2 z-10 flex flex-col gap-6 md:pr-12">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-        >
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-accent text-accent-foreground font-bold text-sm mb-6 border border-white/50 backdrop-blur-sm">
-            <Sparkles size={14} />
-            <span>Illustrated books starring the grown-ups kids love</span>
-          </div>
-
-          <h1 className="text-5xl md:text-7xl font-bold leading-[1.1] mb-6 text-balance text-primary-foreground">
+    <section className="px-4 sm:px-6 md:px-12 pt-6 pb-12 md:pt-10 md:pb-16">
+      <div className="container mx-auto grid md:grid-cols-2 gap-8 md:gap-12 items-center">
+        <div>
+          <p className="inline-flex items-center rounded-full bg-accent text-accent-foreground font-bold text-sm px-4 py-2 mb-5 border border-white/50">
+            Illustrated books starring the grown-ups kids love
+          </p>
+          <h1 className="font-heading text-4xl sm:text-5xl md:text-6xl font-bold leading-[1.1] mb-5 text-primary-foreground">
             Turn a real family moment into an illustrated book starring Mom, Dad, or another grown-up
           </h1>
-
-          <p className="text-xl text-muted-foreground mb-8 leading-relaxed max-w-xl">
+          <p className="text-lg text-muted-foreground mb-7 leading-relaxed max-w-xl">
             The book is about the adult. The child is the reader. Answer a few guided questions, choose your cast and style, then preview every page before you order.
           </p>
-
-          <div className="flex flex-col sm:flex-row gap-4">
-            <Link href="/create">
-              <Button size="lg" className="rounded-full px-8 text-lg h-14 font-bold shadow-xl shadow-primary/20 hover:shadow-primary/40 hover:-translate-y-1 transition-all group">
-                Start Your Book
-                <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" />
-              </Button>
-            </Link>
-            <a href="#examples">
-              <Button variant="outline" size="lg" className="rounded-full px-8 text-lg h-14 border-2 bg-transparent hover:bg-white/50 cursor-pointer">
-                View Examples
-              </Button>
-            </a>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Button asChild size="lg" className="w-full sm:w-auto rounded-full px-8 text-lg h-14 font-bold shadow-xl shadow-primary/20">
+              <Link href="/create">
+                Create your book
+                <ArrowRight className="ml-2" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="w-full sm:w-auto rounded-full px-8 text-lg h-14 border-2 bg-transparent">
+              <Link href="/examples">See example books</Link>
+            </Button>
           </div>
-        </motion.div>
+        </div>
 
-        <div className="mt-12 grid sm:grid-cols-3 gap-3 text-sm font-medium text-muted-foreground/90">
-          <div className="flex items-center gap-2"><Sparkles size={16} className="text-primary" />Choose the title</div>
-          <div className="flex items-center gap-2"><Sparkles size={16} className="text-primary" />Pick the cover direction</div>
-          <div className="flex items-center gap-2"><Sparkles size={16} className="text-primary" />Preview before ordering</div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <figure className="rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-white">
+            <img
+              src="/examples/my-mom-the-hero/page-01.jpg"
+              alt="Animated Movie sample cover starring a nurse mom in a cape"
+              className="w-full aspect-square object-cover"
+              width={800}
+              height={800}
+            />
+            <figcaption className="px-3 py-2 text-xs sm:text-sm font-medium text-muted-foreground">Sample cover</figcaption>
+          </figure>
+          <figure className="rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-white mt-6 sm:mt-10">
+            <img
+              src="/examples/my-mom-the-hero/page-16.jpg"
+              alt="Animated Movie action page of Mom coming home for a hug"
+              className="w-full aspect-square object-cover"
+              width={800}
+              height={800}
+            />
+            <figcaption className="px-3 py-2 text-xs sm:text-sm font-medium text-muted-foreground">Action page: Best day ever!</figcaption>
+          </figure>
         </div>
       </div>
-
-      <motion.div
-        className="w-full md:w-1/2 relative mt-12 md:mt-0"
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.8, delay: 0.2 }}
-      >
-        <div className="relative z-10 animate-float">
-          <img
-            src={heroImage}
-            alt="Magical family storybook"
-            className="w-full h-auto rounded-3xl shadow-2xl rotate-1 border-4 border-white/50"
-          />
-        </div>
-
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-primary/10 blur-3xl rounded-full -z-10" />
-        <div className="absolute top-10 right-10 w-32 h-32 bg-secondary blur-2xl rounded-full -z-10 animate-pulse" />
-      </motion.div>
     </section>
   );
 }

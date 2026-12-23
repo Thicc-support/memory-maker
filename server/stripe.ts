@@ -14,11 +14,8 @@ function routeParam(req: Request, name: string): string {
 const stripeKey = process.env.STRIPE_SECRET_KEY;
 export const stripe = stripeKey ? new Stripe(stripeKey) : null;
 
-export const BOOK_PRICES = {
-  digital: { amount: 1999, name: "Digital PDF Keepsake" },
-  softcover: { amount: 3999, name: "Softcover Keepsake Book" },
-  hardcover: { amount: 5999, name: "Hardcover Keepsake Book" },
-} as const;
+export { BOOK_PRICES } from "@shared/pricing";
+import { BOOK_PRICES } from "@shared/pricing";
 
 export const SUBSCRIPTION_TIERS = {
   storyteller: {
